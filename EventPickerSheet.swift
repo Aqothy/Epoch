@@ -1,16 +1,21 @@
 import EventKit
 import SwiftUI
 
+struct CapsuleEventSelection {
+    let title: String
+    let summary: String
+}
+
 struct EventPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    let onSelect: (EKEvent) -> Void
+    let onSelect: (CapsuleEventSelection) -> Void
+
+    private let eventStore = EKEventStore()
 
     @State private var events: [EKEvent] = []
     @State private var statusMessage: String?
     @State private var isLoading = true
-
-    private let eventStore = EKEventStore()
 
     var body: some View {
         NavigationStack {
@@ -23,10 +28,10 @@ struct EventPickerSheet: View {
                 } else {
                     ForEach(events, id: \.eventIdentifier) { event in
                         Button {
-                            onSelect(event)
+                            select(event)
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(event.title)
+                                Text(event.title ?? "Untitled Event")
                                     .font(.headline)
                                 Text(event.startDate.formatted(date: .abbreviated, time: .shortened))
                                     .font(.footnote)
@@ -37,6 +42,7 @@ struct EventPickerSheet: View {
                 }
             }
             .navigationTitle("Pick an Event")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -48,6 +54,18 @@ struct EventPickerSheet: View {
                 await loadEvents()
             }
         }
+    }
+
+    private func select(_ event: EKEvent) {
+        let title = event.title ?? "Untitled Event"
+        let dateText = event.startDate.formatted(date: .abbreviated, time: .shortened)
+        onSelect(
+            CapsuleEventSelection(
+                title: title,
+                summary: "Event: \(title) on \(dateText)"
+            )
+        )
+        dismiss()
     }
 
     @MainActor

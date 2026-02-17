@@ -1,48 +1,67 @@
 import AVFoundation
-import EventKit
 import PhotosUI
 import SwiftData
 import SwiftUI
 import UIKit
 
 struct CreateCapsuleView: View {
+    private enum CreateCapsuleSheet: String, Identifiable {
+        case eventPicker
+
+        var id: String { rawValue }
+    }
+
+    private enum CreateCapsuleAlert: String, Identifiable {
+        case microphoneDenied
+        case saveFailed
+
+        var id: String { rawValue }
+    }
+
+    enum InputField: Hashable {
+        case title
+        case note(UUID)
+    }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
-    @State private var title = ""
-    @State private var unlockDate =
-        Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
-    @State private var notes: [String] = [""]
-
-    @State private var selectedEventTitle: String?
-    @State private var selectedEventSummary: String?
-    @State private var isShowingEventPicker = false
+    @State private var draft = CreateCapsuleDraft()
 
     @State private var audioRecorder: AVAudioRecorder?
     @State private var currentRecordingURL: URL?
-    @State private var recordedAudioURLs: [URL] = []
     @State private var isRecording = false
-    @State private var showMicrophoneDenied = false
+    @State private var presentedAlert: CreateCapsuleAlert?
 
+    @State private var presentedSheet: CreateCapsuleSheet?
     @State private var polaroidItems: [PhotosPickerItem] = []
-    @State private var polaroidData: [Data] = []
     @State private var stickerItem: PhotosPickerItem?
-    @State private var stickerData: [Data] = []
     @State private var isProcessingPolaroids = false
     @State private var isProcessingSticker = false
+    @State private var polaroidSelectionToken = UUID()
+    @State private var stickerSelectionToken = UUID()
+    @FocusState private var focusedField: InputField?
+
+    private var canSave: Bool {
+        !draft.trimmedTitle.isEmpty && !isProcessingPolaroids && !isProcessingSticker && !isRecording
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                CreateCapsuleBasicsSection(title: $title, unlockDate: $unlockDate)
-                CreateCapsuleNotesSection(notes: $notes)
+                CreateCapsuleBasicsSection(
+                    title: $draft.title,
+                    unlockDate: $draft.unlockDate,
+                    focusedField: $focusedField
+                )
+                CreateCapsuleNotesSection(notes: $draft.notes, focusedField: $focusedField)
                 CreateCapsuleEventSection(
-                    selectedEventSummary: selectedEventSummary,
-                    onPickEvent: { isShowingEventPicker = true }
+                    selectedEventSummary: draft.selectedEventSummary,
+                    onPickEvent: { presentedSheet = .eventPicker }
                 )
                 CreateCapsuleAudioSection(
                     isRecording: isRecording,
-                    recordedAudioURLs: recordedAudioURLs,
+                    recordedAudioURLs: draft.recordedAudioURLs,
                     onToggleRecording: toggleRecording
                 )
                 CreateCapsuleVisualSection(
@@ -50,33 +69,52 @@ struct CreateCapsuleView: View {
                     stickerItem: $stickerItem,
                     isProcessingPolaroids: isProcessingPolaroids,
                     isProcessingSticker: isProcessingSticker,
-                    polaroidData: polaroidData,
-                    stickerData: stickerData
+                    polaroids: draft.polaroids,
+                    stickers: draft.stickers
                 )
             }
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    focusedField = nil
+                }
+            )
             .navigationTitle("New Capsule")
             .toolbar { toolbarContent }
-            .alert("Microphone Access Needed", isPresented: $showMicrophoneDenied) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Enable microphone access in Settings to record ambient audio.")
+            .scrollDismissesKeyboard(.interactively)
+            .alert(item: $presentedAlert) { alert in
+                switch alert {
+                case .microphoneDenied:
+                    Alert(
+                        title: Text("Microphone Access Needed"),
+                        message: Text("Enable microphone access in Settings to record ambient audio."),
+                        dismissButton: .cancel(Text("OK"))
+                    )
+                case .saveFailed:
+                    Alert(
+                        title: Text("Unable to Save Capsule"),
+                        message: Text("The capsule could not be saved."),
+                        dismissButton: .cancel(Text("OK"))
+                    )
+                }
             }
-            .sheet(isPresented: $isShowingEventPicker) {
-                EventPickerSheet { event in
-                    applyEvent(event)
-                    isShowingEventPicker = false
+            .sheet(item: $presentedSheet) { destination in
+                switch destination {
+                case .eventPicker:
+                    EventPickerSheet(onSelect: applyEventSelection)
                 }
             }
             .onChange(of: polaroidItems) { _, newItems in
+                let token = UUID()
+                polaroidSelectionToken = token
                 Task {
-                    await loadPolaroids(from: newItems)
+                    await refreshPolaroids(from: newItems, token: token)
                 }
             }
             .onChange(of: stickerItem) { _, newItem in
-                if let newItem {
-                    Task {
-                        await extractSticker(from: newItem)
-                    }
+                let token = UUID()
+                stickerSelectionToken = token
+                Task {
+                    await refreshSticker(from: newItem, token: token)
                 }
             }
         }
@@ -93,39 +131,28 @@ struct CreateCapsuleView: View {
                 Button("Save") {
                     saveCapsule()
                 }
+                .disabled(!canSave)
             }
         }
     }
 
     private func saveCapsule() {
-        let capsule = TimeCapsule(
-            title: title,
-            unlockDate: unlockDate,
-            textNotes: notes,
-            eventTitle: selectedEventTitle,
-            eventSummary: selectedEventSummary,
-            polaroidData: polaroidData,
-            stickerData: stickerData,
-            audioPaths: recordedAudioURLs
-        )
-
         do {
-            modelContext.insert(capsule)
+            modelContext.insert(draft.capsule)
             try modelContext.save()
             dismiss()
         } catch {
             modelContext.rollback()
+            presentedAlert = .saveFailed
         }
     }
 
-    private func applyEvent(_ event: EKEvent) {
-        let dateText = event.startDate.formatted(date: .abbreviated, time: .shortened)
-        let summary = "Event: \(event.title ?? "Unknown") — \(dateText)"
-        selectedEventTitle = event.title
-        selectedEventSummary = summary
+    private func applyEventSelection(_ selection: CapsuleEventSelection) {
+        draft.selectedEventTitle = selection.title
+        draft.selectedEventSummary = selection.summary
 
-        if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            title = event.title
+        if draft.trimmedTitle.isEmpty {
+            draft.title = selection.title
         }
     }
 
@@ -142,7 +169,7 @@ struct CreateCapsuleView: View {
 
     private func startRecording() async {
         guard await requestMicrophonePermission() else {
-            showMicrophoneDenied = true
+            presentedAlert = .microphoneDenied
             return
         }
 
@@ -165,7 +192,7 @@ struct CreateCapsuleView: View {
             currentRecordingURL = url
             isRecording = true
         } catch {
-            showMicrophoneDenied = true
+            presentedAlert = .microphoneDenied
         }
     }
 
@@ -181,7 +208,7 @@ struct CreateCapsuleView: View {
         }
 
         if let currentRecordingURL {
-            recordedAudioURLs.append(currentRecordingURL)
+            draft.recordedAudioURLs.append(currentRecordingURL)
             self.currentRecordingURL = nil
         }
     }
@@ -198,37 +225,62 @@ struct CreateCapsuleView: View {
     }
 
     @MainActor
-    private func loadPolaroids(from items: [PhotosPickerItem]) async {
+    private func refreshPolaroids(from items: [PhotosPickerItem], token: UUID) async {
         isProcessingPolaroids = true
-        defer { isProcessingPolaroids = false }
-
-        var processed: [Data] = []
-        for item in items {
-            if let data = try? await item.loadTransferable(type: Data.self),
-                let image = UIImage(data: data),
-                let polaroid = PolaroidEngine.makePolaroidData(from: image)
-            {
-                processed.append(polaroid)
+        defer {
+            if polaroidSelectionToken == token {
+                isProcessingPolaroids = false
             }
         }
 
-        polaroidData.append(contentsOf: processed)
-    }
-
-    @MainActor
-    private func extractSticker(from item: PhotosPickerItem) async {
-        isProcessingSticker = true
-        defer { isProcessingSticker = false }
-
-        guard let data = try? await item.loadTransferable(type: Data.self),
-            let image = UIImage(data: data),
-            let cgImage = image.cgImage
-        else {
+        guard !items.isEmpty else {
+            draft.polaroids = []
             return
         }
 
-        if let sticker = await StickerEngine.makeStickerData(from: cgImage) {
-            stickerData.append(sticker)
+        var processed: [ProcessedVisualAsset] = []
+        for item in items {
+            guard polaroidSelectionToken == token else { return }
+
+            if let data = try? await item.loadTransferable(type: Data.self),
+                let polaroidData = await VisualMemoryProcessor.shared.makePolaroidData(from: data),
+                let previewImage = UIImage(data: polaroidData)
+            {
+                processed.append(
+                    ProcessedVisualAsset(data: polaroidData, previewImage: previewImage)
+                )
+            }
         }
+
+        guard polaroidSelectionToken == token else { return }
+        draft.polaroids = processed
+    }
+
+    @MainActor
+    private func refreshSticker(from item: PhotosPickerItem?, token: UUID) async {
+        isProcessingSticker = true
+        defer {
+            if stickerSelectionToken == token {
+                isProcessingSticker = false
+            }
+        }
+
+        guard let item else {
+            draft.stickers = []
+            return
+        }
+
+        guard let data = try? await item.loadTransferable(type: Data.self),
+            let stickerData = await VisualMemoryProcessor.shared.makeStickerData(from: data),
+            let previewImage = UIImage(data: stickerData),
+            stickerSelectionToken == token
+        else {
+            if stickerSelectionToken == token {
+                draft.stickers = []
+            }
+            return
+        }
+
+        draft.stickers = [ProcessedVisualAsset(data: stickerData, previewImage: previewImage)]
     }
 }
