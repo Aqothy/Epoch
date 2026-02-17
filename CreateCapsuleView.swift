@@ -9,11 +9,12 @@ struct CreateCapsuleView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
-    @State private var title: String = ""
-    @State private var unlockDate: Date =
+    @State private var title = ""
+    @State private var unlockDate =
         Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
     @State private var notes: [String] = [""]
 
+    @State private var selectedEventTitle: String?
     @State private var selectedEventSummary: String?
     @State private var isShowingEventPicker = false
 
@@ -29,16 +30,29 @@ struct CreateCapsuleView: View {
     @State private var stickerData: [Data] = []
     @State private var isProcessingPolaroids = false
     @State private var isProcessingSticker = false
-    @State private var showStickerUnavailable = false
 
     var body: some View {
         NavigationStack {
             Form {
-                basicsSection
-                notesSection
-                eventPickerSection
-                ambientAudioSection
-                visualMemoriesSection
+                CreateCapsuleBasicsSection(title: $title, unlockDate: $unlockDate)
+                CreateCapsuleNotesSection(notes: $notes)
+                CreateCapsuleEventSection(
+                    selectedEventSummary: selectedEventSummary,
+                    onPickEvent: { isShowingEventPicker = true }
+                )
+                CreateCapsuleAudioSection(
+                    isRecording: isRecording,
+                    recordedAudioURLs: recordedAudioURLs,
+                    onToggleRecording: toggleRecording
+                )
+                CreateCapsuleVisualSection(
+                    polaroidItems: $polaroidItems,
+                    stickerItem: $stickerItem,
+                    isProcessingPolaroids: isProcessingPolaroids,
+                    isProcessingSticker: isProcessingSticker,
+                    polaroidData: polaroidData,
+                    stickerData: stickerData
+                )
             }
             .navigationTitle("New Capsule")
             .toolbar { toolbarContent }
@@ -46,11 +60,6 @@ struct CreateCapsuleView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("Enable microphone access in Settings to record ambient audio.")
-            }
-            .alert("Sticker Extraction Unavailable", isPresented: $showStickerUnavailable) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Sticker extraction requires iOS 17 or newer.")
             }
             .sheet(isPresented: $isShowingEventPicker) {
                 EventPickerSheet { event in
@@ -64,154 +73,11 @@ struct CreateCapsuleView: View {
                 }
             }
             .onChange(of: stickerItem) { _, newItem in
-                guard let newItem else { return }
-                Task {
-                    await extractSticker(from: newItem)
-                }
-            }
-        }
-    }
-
-    private var basicsSection: some View {
-        Section("Basics") {
-            TextField("Title", text: $title)
-            DatePicker("Unlock Date", selection: $unlockDate, displayedComponents: [.date])
-        }
-    }
-
-    private var notesSection: some View {
-        Section("Notes") {
-            ForEach(notes.indices, id: \.self) { index in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Note \(index + 1)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    TextEditor(text: binding(for: index))
-                        .frame(minHeight: 100)
-
-                    if notes.count > 1 {
-                        Button("Remove Note") {
-                            notes.remove(at: index)
-                        }
-                        .foregroundStyle(.red)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
-            Button("Add Note") {
-                notes.append("")
-            }
-        }
-    }
-
-    private var eventPickerSection: some View {
-        Section("Event Picker") {
-            Button("Pick Event") {
-                isShowingEventPicker = true
-            }
-
-            if let selectedEventSummary {
-                Text(selectedEventSummary)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var ambientAudioSection: some View {
-        Section("Ambient Audio") {
-            Button(isRecording ? "Stop Recording" : "Record Ambient Audio") {
-                if isRecording {
-                    stopRecording()
-                } else {
+                if let newItem {
                     Task {
-                        await startRecording()
+                        await extractSticker(from: newItem)
                     }
                 }
-            }
-            .foregroundStyle(isRecording ? .red : .primary)
-
-            if !recordedAudioURLs.isEmpty {
-                ForEach(recordedAudioURLs, id: \.self) { url in
-                    Text(url.lastPathComponent)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private var visualMemoriesSection: some View {
-        Section("Visual Memories") {
-            PhotosPicker(
-                selection: $polaroidItems,
-                maxSelectionCount: 6,
-                matching: .images
-            ) {
-                Label("Add Polaroid Photos", systemImage: "photo")
-            }
-
-            if isProcessingPolaroids {
-                ProgressView("Processing Polaroids...")
-            }
-
-            polaroidPreview
-
-            PhotosPicker(
-                selection: $stickerItem,
-                matching: .images
-            ) {
-                Label("Extract Sticker", systemImage: "sparkles")
-            }
-
-            if isProcessingSticker {
-                ProgressView("Extracting Sticker...")
-            }
-
-            stickerPreview
-        }
-    }
-
-    private var polaroidPreview: some View {
-        Group {
-            if !polaroidData.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(polaroidData.indices, id: \.self) { index in
-                            if let image = UIImage(data: polaroidData[index]) {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 120)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                            }
-                        }
-                    }
-                }
-                .frame(height: 160)
-            }
-        }
-    }
-
-    private var stickerPreview: some View {
-        Group {
-            if !stickerData.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(stickerData.indices, id: \.self) { index in
-                            if let image = UIImage(data: stickerData[index]) {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 90, height: 90)
-                                    .background(Color.black.opacity(0.05))
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-                        }
-                    }
-                }
-                .frame(height: 110)
             }
         }
     }
@@ -227,64 +93,55 @@ struct CreateCapsuleView: View {
                 Button("Save") {
                     saveCapsule()
                 }
-                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
     }
 
-    private func binding(for index: Int) -> Binding<String> {
-        Binding(
-            get: { notes[index] },
-            set: { notes[index] = $0 }
-        )
-    }
-
     private func saveCapsule() {
-        let cleanedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanedNotes =
-            notes
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-
-        let storedNotes = cleanedNotes.isEmpty ? nil : cleanedNotes
-        let audioPaths = recordedAudioURLs.isEmpty ? nil : recordedAudioURLs
-        let storedPolaroids = polaroidData.isEmpty ? nil : polaroidData
-        let storedStickers = stickerData.isEmpty ? nil : stickerData
-
         let capsule = TimeCapsule(
-            title: cleanedTitle.isEmpty ? "Untitled Capsule" : cleanedTitle,
+            title: title,
             unlockDate: unlockDate,
-            textNotes: storedNotes,
-            polaroidData: storedPolaroids,
-            stickerData: storedStickers,
-            audioPaths: audioPaths
+            textNotes: notes,
+            eventTitle: selectedEventTitle,
+            eventSummary: selectedEventSummary,
+            polaroidData: polaroidData,
+            stickerData: stickerData,
+            audioPaths: recordedAudioURLs
         )
 
-        modelContext.insert(capsule)
-        dismiss()
+        do {
+            modelContext.insert(capsule)
+            try modelContext.save()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+        }
     }
 
     private func applyEvent(_ event: EKEvent) {
         let dateText = event.startDate.formatted(date: .abbreviated, time: .shortened)
         let summary = "Event: \(event.title ?? "Unknown") — \(dateText)"
+        selectedEventTitle = event.title
         selectedEventSummary = summary
 
         if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             title = event.title
         }
+    }
 
-        if notes.isEmpty {
-            notes = [summary]
-        } else if notes.allSatisfy({ $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-            notes[0] = summary
-        } else {
-            notes.append(summary)
+    private func toggleRecording() {
+        if isRecording {
+            stopRecording()
+            return
+        }
+
+        Task {
+            await startRecording()
         }
     }
 
     private func startRecording() async {
-        let granted = await requestMicrophonePermission()
-        guard granted else {
+        guard await requestMicrophonePermission() else {
             showMicrophoneDenied = true
             return
         }
@@ -317,9 +174,15 @@ struct CreateCapsuleView: View {
         audioRecorder = nil
         isRecording = false
 
-        if let url = currentRecordingURL {
-            recordedAudioURLs.append(url)
-            currentRecordingURL = nil
+        do {
+            try AVAudioSession.sharedInstance().setActive(false)
+        } catch {
+            // Ignore teardown failures; the recording has already ended.
+        }
+
+        if let currentRecordingURL {
+            recordedAudioURLs.append(currentRecordingURL)
+            self.currentRecordingURL = nil
         }
     }
 
@@ -331,40 +194,31 @@ struct CreateCapsuleView: View {
     }
 
     private func requestMicrophonePermission() async -> Bool {
-        return await AVAudioApplication.requestRecordPermission()
+        await AVAudioApplication.requestRecordPermission()
     }
 
     @MainActor
     private func loadPolaroids(from items: [PhotosPickerItem]) async {
-        guard !items.isEmpty else { return }
         isProcessingPolaroids = true
         defer { isProcessingPolaroids = false }
 
         var processed: [Data] = []
         for item in items {
-            guard let data = try? await item.loadTransferable(type: Data.self),
+            if let data = try? await item.loadTransferable(type: Data.self),
                 let image = UIImage(data: data),
                 let polaroid = PolaroidEngine.makePolaroidData(from: image)
-            else {
-                continue
+            {
+                processed.append(polaroid)
             }
-            processed.append(polaroid)
         }
 
-        if !processed.isEmpty {
-            polaroidData.append(contentsOf: processed)
-        }
+        polaroidData.append(contentsOf: processed)
     }
 
     @MainActor
     private func extractSticker(from item: PhotosPickerItem) async {
         isProcessingSticker = true
         defer { isProcessingSticker = false }
-
-        guard #available(iOS 17.0, *) else {
-            showStickerUnavailable = true
-            return
-        }
 
         guard let data = try? await item.loadTransferable(type: Data.self),
             let image = UIImage(data: data),
@@ -373,91 +227,8 @@ struct CreateCapsuleView: View {
             return
         }
 
-        let sticker = await StickerEngine.makeStickerData(from: cgImage)
-        if let sticker {
+        if let sticker = await StickerEngine.makeStickerData(from: cgImage) {
             stickerData.append(sticker)
         }
-    }
-}
-
-struct EventPickerSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let onSelect: (EKEvent) -> Void
-
-    @State private var events: [EKEvent] = []
-    @State private var statusMessage: String?
-    @State private var isLoading = true
-
-    private let eventStore = EKEventStore()
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if isLoading {
-                    ProgressView("Loading events...")
-                } else if let statusMessage {
-                    Text(statusMessage)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(events, id: \.eventIdentifier) { event in
-                        Button {
-                            onSelect(event)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(event.title)
-                                    .font(.headline)
-                                Text(
-                                    event.startDate.formatted(date: .abbreviated, time: .shortened)
-                                )
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Pick an Event")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-            }
-            .task {
-                await loadEvents()
-            }
-        }
-    }
-
-    @MainActor
-    private func loadEvents() async {
-        isLoading = true
-        statusMessage = nil
-
-        do {
-            let granted = try await eventStore.requestFullAccessToEvents()
-            guard granted else {
-                statusMessage = "Calendar access was denied."
-                isLoading = false
-                return
-            }
-
-            let start = Date()
-            let end = Calendar.current.date(byAdding: .day, value: 30, to: start) ?? start
-            let predicate = eventStore.predicateForEvents(
-                withStart: start, end: end, calendars: nil)
-            let fetched = eventStore.events(matching: predicate)
-
-            events = fetched.sorted { $0.startDate < $1.startDate }
-            if events.isEmpty {
-                statusMessage = "No upcoming events found."
-            }
-        } catch {
-            statusMessage = "Unable to load events."
-        }
-
-        isLoading = false
     }
 }
