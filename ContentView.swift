@@ -52,7 +52,7 @@ struct CapsuleRow: View {
             Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            if let notes = capsule.textNotes, let firstNote = notes.first {
+            if let firstNote = capsule.textNotes.first {
                 Text(firstNote)
                     .font(.footnote)
                     .foregroundStyle(.secondary)

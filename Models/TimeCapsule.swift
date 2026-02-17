@@ -9,16 +9,17 @@ class TimeCapsule {
     var unlockDate: Date
     var isOpened: Bool
 
-    var textNotes: [String]?
+    var textNotes: [String]
+    var eventTitle: String?
+    var eventSummary: String?
     var linkedLocationName: String?
     var latitude: Double?
     var longitude: Double?
     var isLocationLocked: Bool
 
-    var object3DPaths: [URL]?
-    var polaroidData: [Data]?
-    var stickerData: [Data]?
-    var audioPaths: [URL]?
+    var polaroidData: [Data]
+    var stickerData: [Data]
+    var audioPaths: [URL]
 
     init(
         id: UUID = UUID(),
@@ -26,15 +27,16 @@ class TimeCapsule {
         creationDate: Date = Date(),
         unlockDate: Date,
         isOpened: Bool = false,
-        textNotes: [String]? = nil,
+        textNotes: [String] = [],
+        eventTitle: String? = nil,
+        eventSummary: String? = nil,
         linkedLocationName: String? = nil,
         latitude: Double? = nil,
         longitude: Double? = nil,
         isLocationLocked: Bool = false,
-        object3DPaths: [URL]? = nil,
-        polaroidData: [Data]? = nil,
-        stickerData: [Data]? = nil,
-        audioPaths: [URL]? = nil
+        polaroidData: [Data] = [],
+        stickerData: [Data] = [],
+        audioPaths: [URL] = []
     ) {
         self.id = id
         self.title = title
@@ -42,11 +44,12 @@ class TimeCapsule {
         self.unlockDate = unlockDate
         self.isOpened = isOpened
         self.textNotes = textNotes
+        self.eventTitle = eventTitle
+        self.eventSummary = eventSummary
         self.linkedLocationName = linkedLocationName
         self.latitude = latitude
         self.longitude = longitude
         self.isLocationLocked = isLocationLocked
-        self.object3DPaths = object3DPaths
         self.polaroidData = polaroidData
         self.stickerData = stickerData
         self.audioPaths = audioPaths
