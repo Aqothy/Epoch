@@ -1,5 +1,6 @@
 import AVFoundation
 import EventKit
+import PhotosUI
 import SwiftData
 import SwiftUI
 import UIKit
@@ -22,95 +23,211 @@ struct CreateCapsuleView: View {
     @State private var isRecording = false
     @State private var showMicrophoneDenied = false
 
+    @State private var polaroidItems: [PhotosPickerItem] = []
+    @State private var polaroidData: [Data] = []
+    @State private var stickerItem: PhotosPickerItem?
+    @State private var stickerData: [Data] = []
+    @State private var isProcessingPolaroids = false
+    @State private var isProcessingSticker = false
+    @State private var showStickerUnavailable = false
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("Basics") {
-                    TextField("Title", text: $title)
-                    DatePicker("Unlock Date", selection: $unlockDate, displayedComponents: [.date])
-                }
-
-                Section("Notes") {
-                    ForEach(notes.indices, id: \.self) { index in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Note \(index + 1)")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            TextEditor(text: binding(for: index))
-                                .frame(minHeight: 100)
-
-                            if notes.count > 1 {
-                                Button("Remove Note") {
-                                    notes.remove(at: index)
-                                }
-                                .foregroundStyle(.red)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-
-                    Button("Add Note") {
-                        notes.append("")
-                    }
-                }
-
-                Section("Event Picker") {
-                    Button("Pick Event") {
-                        isShowingEventPicker = true
-                    }
-
-                    if let selectedEventSummary {
-                        Text(selectedEventSummary)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Section("Ambient Audio") {
-                    Button(isRecording ? "Stop Recording" : "Record Ambient Audio") {
-                        if isRecording {
-                            stopRecording()
-                        } else {
-                            Task {
-                                await startRecording()
-                            }
-                        }
-                    }
-                    .foregroundStyle(isRecording ? .red : .primary)
-
-                    if !recordedAudioURLs.isEmpty {
-                        ForEach(recordedAudioURLs, id: \.self) { url in
-                            Text(url.lastPathComponent)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                basicsSection
+                notesSection
+                eventPickerSection
+                ambientAudioSection
+                visualMemoriesSection
             }
             .navigationTitle("New Capsule")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        saveCapsule()
-                    }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
+            .toolbar { toolbarContent }
             .alert("Microphone Access Needed", isPresented: $showMicrophoneDenied) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("Enable microphone access in Settings to record ambient audio.")
+            }
+            .alert("Sticker Extraction Unavailable", isPresented: $showStickerUnavailable) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Sticker extraction requires iOS 17 or newer.")
             }
             .sheet(isPresented: $isShowingEventPicker) {
                 EventPickerSheet { event in
                     applyEvent(event)
                     isShowingEventPicker = false
                 }
+            }
+            .onChange(of: polaroidItems) { _, newItems in
+                Task {
+                    await loadPolaroids(from: newItems)
+                }
+            }
+            .onChange(of: stickerItem) { _, newItem in
+                guard let newItem else { return }
+                Task {
+                    await extractSticker(from: newItem)
+                }
+            }
+        }
+    }
+
+    private var basicsSection: some View {
+        Section("Basics") {
+            TextField("Title", text: $title)
+            DatePicker("Unlock Date", selection: $unlockDate, displayedComponents: [.date])
+        }
+    }
+
+    private var notesSection: some View {
+        Section("Notes") {
+            ForEach(notes.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Note \(index + 1)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: binding(for: index))
+                        .frame(minHeight: 100)
+
+                    if notes.count > 1 {
+                        Button("Remove Note") {
+                            notes.remove(at: index)
+                        }
+                        .foregroundStyle(.red)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Button("Add Note") {
+                notes.append("")
+            }
+        }
+    }
+
+    private var eventPickerSection: some View {
+        Section("Event Picker") {
+            Button("Pick Event") {
+                isShowingEventPicker = true
+            }
+
+            if let selectedEventSummary {
+                Text(selectedEventSummary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var ambientAudioSection: some View {
+        Section("Ambient Audio") {
+            Button(isRecording ? "Stop Recording" : "Record Ambient Audio") {
+                if isRecording {
+                    stopRecording()
+                } else {
+                    Task {
+                        await startRecording()
+                    }
+                }
+            }
+            .foregroundStyle(isRecording ? .red : .primary)
+
+            if !recordedAudioURLs.isEmpty {
+                ForEach(recordedAudioURLs, id: \.self) { url in
+                    Text(url.lastPathComponent)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var visualMemoriesSection: some View {
+        Section("Visual Memories") {
+            PhotosPicker(
+                selection: $polaroidItems,
+                maxSelectionCount: 6,
+                matching: .images
+            ) {
+                Label("Add Polaroid Photos", systemImage: "photo")
+            }
+
+            if isProcessingPolaroids {
+                ProgressView("Processing Polaroids...")
+            }
+
+            polaroidPreview
+
+            PhotosPicker(
+                selection: $stickerItem,
+                matching: .images
+            ) {
+                Label("Extract Sticker", systemImage: "sparkles")
+            }
+
+            if isProcessingSticker {
+                ProgressView("Extracting Sticker...")
+            }
+
+            stickerPreview
+        }
+    }
+
+    private var polaroidPreview: some View {
+        Group {
+            if !polaroidData.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(polaroidData.indices, id: \.self) { index in
+                            if let image = UIImage(data: polaroidData[index]) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 120)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
+                    }
+                }
+                .frame(height: 160)
+            }
+        }
+    }
+
+    private var stickerPreview: some View {
+        Group {
+            if !stickerData.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(stickerData.indices, id: \.self) { index in
+                            if let image = UIImage(data: stickerData[index]) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 90, height: 90)
+                                    .background(Color.black.opacity(0.05))
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                    }
+                }
+                .frame(height: 110)
+            }
+        }
+    }
+
+    private var toolbarContent: some ToolbarContent {
+        Group {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    dismiss()
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    saveCapsule()
+                }
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
     }
@@ -131,11 +248,15 @@ struct CreateCapsuleView: View {
 
         let storedNotes = cleanedNotes.isEmpty ? nil : cleanedNotes
         let audioPaths = recordedAudioURLs.isEmpty ? nil : recordedAudioURLs
+        let storedPolaroids = polaroidData.isEmpty ? nil : polaroidData
+        let storedStickers = stickerData.isEmpty ? nil : stickerData
 
         let capsule = TimeCapsule(
             title: cleanedTitle.isEmpty ? "Untitled Capsule" : cleanedTitle,
             unlockDate: unlockDate,
             textNotes: storedNotes,
+            polaroidData: storedPolaroids,
+            stickerData: storedStickers,
             audioPaths: audioPaths
         )
 
@@ -211,6 +332,51 @@ struct CreateCapsuleView: View {
 
     private func requestMicrophonePermission() async -> Bool {
         return await AVAudioApplication.requestRecordPermission()
+    }
+
+    @MainActor
+    private func loadPolaroids(from items: [PhotosPickerItem]) async {
+        guard !items.isEmpty else { return }
+        isProcessingPolaroids = true
+        defer { isProcessingPolaroids = false }
+
+        var processed: [Data] = []
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                let image = UIImage(data: data),
+                let polaroid = PolaroidEngine.makePolaroidData(from: image)
+            else {
+                continue
+            }
+            processed.append(polaroid)
+        }
+
+        if !processed.isEmpty {
+            polaroidData.append(contentsOf: processed)
+        }
+    }
+
+    @MainActor
+    private func extractSticker(from item: PhotosPickerItem) async {
+        isProcessingSticker = true
+        defer { isProcessingSticker = false }
+
+        guard #available(iOS 17.0, *) else {
+            showStickerUnavailable = true
+            return
+        }
+
+        guard let data = try? await item.loadTransferable(type: Data.self),
+            let image = UIImage(data: data),
+            let cgImage = image.cgImage
+        else {
+            return
+        }
+
+        let sticker = await StickerEngine.makeStickerData(from: cgImage)
+        if let sticker {
+            stickerData.append(sticker)
+        }
     }
 }
 
