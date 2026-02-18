@@ -3,10 +3,14 @@ import UIKit
 
 struct CreateCapsuleDraft {
     var title = ""
-    var unlockDate = Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
+    var unlockDate = Date()
     var notes: [CapsuleNoteDraft] = [CapsuleNoteDraft()]
     var selectedEventTitle: String?
     var selectedEventSummary: String?
+    var isLocationLocked = false
+    var linkedLocationName: String?
+    var latitude: Double?
+    var longitude: Double?
     var recordedAudioURLs: [URL] = []
     var polaroids: [ProcessedVisualAsset] = []
     var stickers: [ProcessedVisualAsset] = []
@@ -21,6 +25,33 @@ struct CreateCapsuleDraft {
             .filter { !$0.isEmpty }
     }
 
+    var hasCapturedBurialLocation: Bool {
+        latitude != nil && longitude != nil
+    }
+
+    var burialLocationSummary: String? {
+        if let linkedLocationName,
+            !linkedLocationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return linkedLocationName
+        }
+
+        guard let latitude, let longitude else { return nil }
+        return String(format: "%.4f°, %.4f°", latitude, longitude)
+    }
+
+    mutating func applyBurialLocation(_ location: CapsuleBurialLocation?) {
+        linkedLocationName = location?.displayName
+        latitude = location?.latitude
+        longitude = location?.longitude
+    }
+
+    mutating func clearBurialLocation() {
+        linkedLocationName = nil
+        latitude = nil
+        longitude = nil
+    }
+
     var capsule: TimeCapsule {
         TimeCapsule(
             title: trimmedTitle,
@@ -28,6 +59,10 @@ struct CreateCapsuleDraft {
             textNotes: textNotes,
             eventTitle: selectedEventTitle,
             eventSummary: selectedEventSummary,
+            linkedLocationName: isLocationLocked ? linkedLocationName : nil,
+            latitude: isLocationLocked ? latitude : nil,
+            longitude: isLocationLocked ? longitude : nil,
+            isLocationLocked: isLocationLocked && hasCapturedBurialLocation,
             polaroidData: polaroids.map(\.data),
             stickerData: stickers.map(\.data),
             audioPaths: recordedAudioURLs

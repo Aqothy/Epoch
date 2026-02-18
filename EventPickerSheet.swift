@@ -33,9 +33,11 @@ struct EventPickerSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(event.title ?? "Untitled Event")
                                     .font(.headline)
-                                Text(event.startDate.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                Text(
+                                    event.startDate.formatted(date: .abbreviated, time: .shortened)
+                                )
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -82,7 +84,8 @@ struct EventPickerSheet: View {
 
             let start = Date()
             let end = Calendar.current.date(byAdding: .day, value: 30, to: start) ?? start
-            let predicate = eventStore.predicateForEvents(withStart: start, end: end, calendars: nil)
+            let predicate = eventStore.predicateForEvents(
+                withStart: start, end: end, calendars: nil)
             events = eventStore.events(matching: predicate).sorted { $0.startDate < $1.startDate }
 
             if events.isEmpty {

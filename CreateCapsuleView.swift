@@ -18,15 +18,11 @@ struct CreateCapsuleView: View {
         var id: String { rawValue }
     }
 
-    enum InputField: Hashable {
-        case title
-        case note(UUID)
-    }
-
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
     @State private var draft = CreateCapsuleDraft()
+    @StateObject private var locationManager = CapsuleLocationManager()
 
     @State private var audioRecorder: AVAudioRecorder?
     @State private var currentRecordingURL: URL?
@@ -40,10 +36,14 @@ struct CreateCapsuleView: View {
     @State private var isProcessingSticker = false
     @State private var polaroidSelectionToken = UUID()
     @State private var stickerSelectionToken = UUID()
-    @FocusState private var focusedField: InputField?
 
     private var canSave: Bool {
-        !draft.trimmedTitle.isEmpty && !isProcessingPolaroids && !isProcessingSticker && !isRecording
+        !draft.trimmedTitle.isEmpty
+            && !isProcessingPolaroids
+            && !isProcessingSticker
+            && !isRecording
+            && !locationManager.isRequestingLocation
+            && (!draft.isLocationLocked || draft.hasCapturedBurialLocation)
     }
 
     var body: some View {
@@ -51,13 +51,19 @@ struct CreateCapsuleView: View {
             Form {
                 CreateCapsuleBasicsSection(
                     title: $draft.title,
-                    unlockDate: $draft.unlockDate,
-                    focusedField: $focusedField
+                    unlockDate: $draft.unlockDate
                 )
-                CreateCapsuleNotesSection(notes: $draft.notes, focusedField: $focusedField)
+                CreateCapsuleNotesSection(notes: $draft.notes)
                 CreateCapsuleEventSection(
                     selectedEventSummary: draft.selectedEventSummary,
                     onPickEvent: { presentedSheet = .eventPicker }
+                )
+                CreateCapsuleLocationSection(
+                    isLocationLocked: $draft.isLocationLocked,
+                    isRequestingLocation: locationManager.isRequestingLocation,
+                    locationSummary: draft.burialLocationSummary,
+                    errorMessage: locationManager.errorMessage,
+                    onRefreshLocation: refreshBurialLocation
                 )
                 CreateCapsuleAudioSection(
                     isRecording: isRecording,
@@ -73,11 +79,6 @@ struct CreateCapsuleView: View {
                     stickers: draft.stickers
                 )
             }
-            .simultaneousGesture(
-                TapGesture().onEnded {
-                    focusedField = nil
-                }
-            )
             .navigationTitle("New Capsule")
             .toolbar { toolbarContent }
             .scrollDismissesKeyboard(.interactively)
@@ -86,7 +87,8 @@ struct CreateCapsuleView: View {
                 case .microphoneDenied:
                     Alert(
                         title: Text("Microphone Access Needed"),
-                        message: Text("Enable microphone access in Settings to record ambient audio."),
+                        message: Text(
+                            "Enable microphone access in Settings to record ambient audio."),
                         dismissButton: .cancel(Text("OK"))
                     )
                 case .saveFailed:
@@ -116,6 +118,18 @@ struct CreateCapsuleView: View {
                 Task {
                     await refreshSticker(from: newItem, token: token)
                 }
+            }
+            .onChange(of: draft.isLocationLocked) { _, isLocationLocked in
+                if isLocationLocked {
+                    refreshBurialLocation()
+                } else {
+                    locationManager.clearCapturedLocation()
+                    draft.clearBurialLocation()
+                }
+            }
+            .onChange(of: locationManager.capturedLocation) { _, capturedLocation in
+                guard draft.isLocationLocked else { return }
+                draft.applyBurialLocation(capturedLocation)
             }
         }
     }
@@ -150,10 +164,6 @@ struct CreateCapsuleView: View {
     private func applyEventSelection(_ selection: CapsuleEventSelection) {
         draft.selectedEventTitle = selection.title
         draft.selectedEventSummary = selection.summary
-
-        if draft.trimmedTitle.isEmpty {
-            draft.title = selection.title
-        }
     }
 
     private func toggleRecording() {
@@ -165,6 +175,10 @@ struct CreateCapsuleView: View {
         Task {
             await startRecording()
         }
+    }
+
+    private func refreshBurialLocation() {
+        locationManager.requestCurrentLocation()
     }
 
     private func startRecording() async {
