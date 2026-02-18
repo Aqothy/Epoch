@@ -5,32 +5,36 @@ import UIKit
 struct CreateCapsuleBasicsSection: View {
     @Binding var title: String
     @Binding var unlockDate: Date
+    var focusedField: FocusState<CreateCapsuleView.InputField?>.Binding
 
     var body: some View {
         Section("Basics") {
             TextField("Title", text: $title)
+                .focused(focusedField, equals: .title)
             DatePicker("Unlock Date", selection: $unlockDate, displayedComponents: [.date])
         }
     }
 }
 
 struct CreateCapsuleNotesSection: View {
-    @Binding var notes: [String]
+    @Binding var notes: [CapsuleNoteDraft]
+    var focusedField: FocusState<CreateCapsuleView.InputField?>.Binding
 
     var body: some View {
         Section("Notes") {
-            ForEach(Array(notes.enumerated()), id: \.offset) { index, _ in
+            ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Note \(index + 1)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 
-                    TextEditor(text: noteBinding(for: index))
+                    TextEditor(text: noteBinding(for: note.id))
                         .frame(minHeight: 100)
+                        .focused(focusedField, equals: .note(note.id))
 
                     if notes.count > 1 {
                         Button("Remove Note") {
-                            notes.remove(at: index)
+                            removeNote(id: note.id)
                         }
                         .foregroundStyle(.red)
                     }
@@ -39,22 +43,26 @@ struct CreateCapsuleNotesSection: View {
             }
 
             Button("Add Note") {
-                notes.append("")
+                notes.append(CapsuleNoteDraft())
             }
         }
     }
 
-    private func noteBinding(for index: Int) -> Binding<String> {
+    private func noteBinding(for id: UUID) -> Binding<String> {
         Binding(
             get: {
-                guard notes.indices.contains(index) else { return "" }
-                return notes[index]
+                notes.first(where: { $0.id == id })?.text ?? ""
             },
             set: { newValue in
-                guard notes.indices.contains(index) else { return }
-                notes[index] = newValue
+                guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+                notes[index].text = newValue
             }
         )
+    }
+
+    private func removeNote(id: UUID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes.remove(at: index)
     }
 }
 
@@ -104,8 +112,8 @@ struct CreateCapsuleVisualSection: View {
 
     let isProcessingPolaroids: Bool
     let isProcessingSticker: Bool
-    let polaroidData: [Data]
-    let stickerData: [Data]
+    let polaroids: [ProcessedVisualAsset]
+    let stickers: [ProcessedVisualAsset]
 
     var body: some View {
         Section("Visual Memories") {
@@ -117,7 +125,7 @@ struct CreateCapsuleVisualSection: View {
                 ProgressView("Processing Polaroids...")
             }
 
-            PolaroidPreviewStrip(polaroidData: polaroidData)
+            PolaroidPreviewStrip(polaroids: polaroids)
 
             PhotosPicker(selection: $stickerItem, matching: .images) {
                 Label("Extract Sticker", systemImage: "sparkles")
@@ -127,26 +135,24 @@ struct CreateCapsuleVisualSection: View {
                 ProgressView("Extracting Sticker...")
             }
 
-            StickerPreviewStrip(stickerData: stickerData)
+            StickerPreviewStrip(stickers: stickers)
         }
     }
 }
 
 private struct PolaroidPreviewStrip: View {
-    let polaroidData: [Data]
+    let polaroids: [ProcessedVisualAsset]
 
     var body: some View {
-        if !polaroidData.isEmpty {
+        if !polaroids.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(Array(polaroidData.enumerated()), id: \.offset) { _, data in
-                        if let image = UIImage(data: data) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 120)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                        }
+                    ForEach(polaroids) { polaroid in
+                        Image(uiImage: polaroid.previewImage)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 120)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                 }
             }
@@ -156,21 +162,19 @@ private struct PolaroidPreviewStrip: View {
 }
 
 private struct StickerPreviewStrip: View {
-    let stickerData: [Data]
+    let stickers: [ProcessedVisualAsset]
 
     var body: some View {
-        if !stickerData.isEmpty {
+        if !stickers.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(Array(stickerData.enumerated()), id: \.offset) { _, data in
-                        if let image = UIImage(data: data) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 90, height: 90)
-                                .background(Color.black.opacity(0.05))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                        }
+                    ForEach(stickers) { sticker in
+                        Image(uiImage: sticker.previewImage)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 90, height: 90)
+                            .background(Color.black.opacity(0.05))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
                 }
             }

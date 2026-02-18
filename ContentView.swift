@@ -2,12 +2,24 @@ import SwiftData
 import SwiftUI
 
 struct ContentView: View {
+    private enum ContentSheet: String, Identifiable {
+        case createCapsule
+
+        var id: String { rawValue }
+    }
+
     @Query(sort: \TimeCapsule.creationDate, order: .reverse) private var capsules: [TimeCapsule]
-    @State private var isPresentingCreate = false
+    @State private var presentedSheet: ContentSheet?
 
     var body: some View {
         NavigationStack {
-            Group {
+            List {
+                ForEach(capsules) { capsule in
+                    CapsuleRow(capsule: capsule)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .overlay {
                 if capsules.isEmpty {
                     ContentUnavailableView(
                         "No Capsules Yet",
@@ -16,27 +28,23 @@ struct ContentView: View {
                             "Create your first time capsule with journaling suggestions and ambient audio."
                         )
                     )
-                } else {
-                    List {
-                        ForEach(capsules) { capsule in
-                            CapsuleRow(capsule: capsule)
-                        }
-                    }
-                    .listStyle(.insetGrouped)
                 }
             }
             .navigationTitle("Epoch")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        isPresentingCreate = true
+                        presentedSheet = .createCapsule
                     } label: {
                         Label("New Capsule", systemImage: "plus")
                     }
                 }
             }
-            .sheet(isPresented: $isPresentingCreate) {
-                CreateCapsuleView()
+            .sheet(item: $presentedSheet) { destination in
+                switch destination {
+                case .createCapsule:
+                    CreateCapsuleView()
+                }
             }
         }
     }
