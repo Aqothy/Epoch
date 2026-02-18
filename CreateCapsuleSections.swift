@@ -5,12 +5,10 @@ import UIKit
 struct CreateCapsuleBasicsSection: View {
     @Binding var title: String
     @Binding var unlockDate: Date
-    var focusedField: FocusState<CreateCapsuleView.InputField?>.Binding
 
     var body: some View {
         Section("Basics") {
             TextField("Title", text: $title)
-                .focused(focusedField, equals: .title)
             DatePicker("Unlock Date", selection: $unlockDate, displayedComponents: [.date])
         }
     }
@@ -18,7 +16,6 @@ struct CreateCapsuleBasicsSection: View {
 
 struct CreateCapsuleNotesSection: View {
     @Binding var notes: [CapsuleNoteDraft]
-    var focusedField: FocusState<CreateCapsuleView.InputField?>.Binding
 
     var body: some View {
         Section("Notes") {
@@ -30,7 +27,6 @@ struct CreateCapsuleNotesSection: View {
 
                     TextEditor(text: noteBinding(for: note.id))
                         .frame(minHeight: 100)
-                        .focused(focusedField, equals: .note(note.id))
 
                     if notes.count > 1 {
                         Button("Remove Note") {
@@ -80,6 +76,43 @@ struct CreateCapsuleEventSection: View {
                 Text(selectedEventSummary)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct CreateCapsuleLocationSection: View {
+    @Binding var isLocationLocked: Bool
+
+    let isRequestingLocation: Bool
+    let locationSummary: String?
+    let errorMessage: String?
+    let onRefreshLocation: () -> Void
+
+    var body: some View {
+        Section("Digital Burying") {
+            Toggle("Digitally Bury Here", isOn: $isLocationLocked)
+
+            if isLocationLocked {
+                if isRequestingLocation {
+                    ProgressView("Capturing current location...")
+                } else if let locationSummary {
+                    Label(locationSummary, systemImage: "location.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else if let errorMessage {
+                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                } else {
+                    Text("Attach your current coordinates so this capsule feels buried in place.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button("Update Bury Spot") {
+                    onRefreshLocation()
+                }
             }
         }
     }

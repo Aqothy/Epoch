@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import SwiftData
 
@@ -20,6 +21,26 @@ class TimeCapsule {
     var polaroidData: [Data]
     var stickerData: [Data]
     var audioPaths: [URL]
+
+    var coordinate: CLLocationCoordinate2D? {
+        guard let latitude, let longitude else { return nil }
+        return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    var hasBurialLocation: Bool {
+        coordinate != nil
+    }
+
+    var locationSummary: String? {
+        if let linkedLocationName,
+            !linkedLocationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return linkedLocationName
+        }
+
+        guard let coordinate else { return nil }
+        return Self.formattedCoordinates(for: coordinate)
+    }
 
     init(
         id: UUID = UUID(),
@@ -53,5 +74,9 @@ class TimeCapsule {
         self.polaroidData = polaroidData
         self.stickerData = stickerData
         self.audioPaths = audioPaths
+    }
+
+    static func formattedCoordinates(for coordinate: CLLocationCoordinate2D) -> String {
+        String(format: "%.4f°, %.4f°", coordinate.latitude, coordinate.longitude)
     }
 }

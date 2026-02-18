@@ -2,6 +2,11 @@ import SwiftData
 import SwiftUI
 
 struct ContentView: View {
+    private enum AppTab: Hashable {
+        case capsules
+        case worldMap
+    }
+
     private enum ContentSheet: String, Identifiable {
         case createCapsule
 
@@ -9,13 +14,47 @@ struct ContentView: View {
     }
 
     @Query(sort: \TimeCapsule.creationDate, order: .reverse) private var capsules: [TimeCapsule]
+    @State private var selectedTab: AppTab = .capsules
     @State private var presentedSheet: ContentSheet?
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            CapsuleLibraryView(capsules: capsules) {
+                presentedSheet = .createCapsule
+            }
+            .tabItem {
+                Label("Capsules", systemImage: "shippingbox")
+            }
+            .tag(AppTab.capsules)
+
+            CapsuleWorldMapView(capsules: capsules)
+                .tabItem {
+                    Label("World Map", systemImage: "map")
+                }
+                .tag(AppTab.worldMap)
+        }
+        .sheet(item: $presentedSheet) { destination in
+            switch destination {
+            case .createCapsule:
+                CreateCapsuleView()
+            }
+        }
+    }
+}
+
+private struct CapsuleLibraryView: View {
+    let capsules: [TimeCapsule]
+    let onCreateCapsule: () -> Void
 
     var body: some View {
         NavigationStack {
             List {
                 ForEach(capsules) { capsule in
-                    CapsuleRow(capsule: capsule)
+                    NavigationLink {
+                        CapsuleDetailView(capsule: capsule)
+                    } label: {
+                        CapsuleRow(capsule: capsule)
+                    }
                 }
             }
             .listStyle(.insetGrouped)
@@ -34,32 +73,44 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        presentedSheet = .createCapsule
+                        onCreateCapsule()
                     } label: {
                         Label("New Capsule", systemImage: "plus")
                     }
-                }
-            }
-            .sheet(item: $presentedSheet) { destination in
-                switch destination {
-                case .createCapsule:
-                    CreateCapsuleView()
                 }
             }
         }
     }
 }
 
-struct CapsuleRow: View {
+private struct CapsuleRow: View {
     let capsule: TimeCapsule
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(capsule.title)
-                .font(.headline)
+            HStack(alignment: .top, spacing: 8) {
+                Text(capsule.title)
+                    .font(.headline)
+
+                if capsule.isLocationLocked {
+                    Image(systemName: "location.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .padding(.top, 4)
+                }
+            }
+
             Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+
+            if let locationSummary = capsule.locationSummary, capsule.isLocationLocked {
+                Text(locationSummary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
             if let firstNote = capsule.textNotes.first {
                 Text(firstNote)
                     .font(.footnote)
