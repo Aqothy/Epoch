@@ -1,12 +1,23 @@
 import AVFoundation
+import SwiftData
 import SwiftUI
 import UIKit
 
 struct CapsuleDetailView: View {
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+    @Environment(\.modelContext) private var modelContext
+
     let capsule: TimeCapsule
 
     @State private var audioPlayer: AVAudioPlayer?
     @State private var activeAudioURL: URL?
+    @State private var isPlaybackPaused = false
+    @State private var isRevealed: Bool
+
+    init(capsule: TimeCapsule) {
+        self.capsule = capsule
+        _isRevealed = State(initialValue: capsule.isOpened)
+    }
 
     private var polaroidImages: [UIImage] {
         capsule.polaroidData.compactMap(UIImage.init(data:))
@@ -16,15 +27,121 @@ struct CapsuleDetailView: View {
         capsule.stickerData.compactMap(UIImage.init(data:))
     }
 
+    private var isDateUnlocked: Bool {
+        capsule.unlockDate <= Date()
+    }
+
     var body: some View {
+        Group {
+            if isRevealed {
+                revealBody
+            } else {
+                sealedBody
+            }
+        }
+        .navigationTitle(capsule.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .background(CapsuleBackdrop().ignoresSafeArea())
+        .onDisappear {
+            stopPlayback()
+        }
+    }
+
+    private var sealedBody: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                CapsuleSealHero(capsule: capsule, isDateUnlocked: isDateUnlocked)
+
+                CapsuleSectionCard("Unsealing", systemImage: "lock.fill") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(
+                            isDateUnlocked
+                                ? "The unlock date has arrived. Open the capsule when you're ready."
+                                : "This capsule stays sealed until \(capsule.unlockDate.formatted(date: .complete, time: .omitted))."
+                        )
+                        .font(.body)
+
+                        if isDateUnlocked {
+                            CapsulePrimaryButton(title: "Open Capsule") {
+                                revealCapsule()
+                            }
+                        } else {
+                            CapsulePrimaryButton(
+                                title: "Developer Override (Open Now)",
+                                action: { revealCapsule(forceOpen: true) }
+                            )
+
+                            Text(
+                                "Burial location remains part of the story, but it never blocks opening."
+                            )
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                CapsuleSectionCard("Inside This Capsule", systemImage: "shippingbox") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        CapsuleInventoryRow(
+                            label: "Notes",
+                            count: capsule.textNotes.count,
+                            singular: "note"
+                        )
+                        CapsuleInventoryRow(
+                            label: "Polaroids",
+                            count: polaroidImages.count,
+                            singular: "photo"
+                        )
+                        CapsuleInventoryRow(
+                            label: "Voice Memos",
+                            count: capsule.audioPaths.count,
+                            singular: "recording"
+                        )
+
+                        if capsule.isLocationLocked, let locationSummary = capsule.locationSummary {
+                            Label(locationSummary, systemImage: "location.fill")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+    }
+
+    private var revealBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                CapsuleOverviewCard(capsule: capsule)
+                CapsuleRevealHero(capsule: capsule, stickerImages: stickerImages)
+
+                if !capsule.audioPaths.isEmpty {
+                    CapsuleSectionCard("Voice Memos", systemImage: "waveform") {
+                        VStack(spacing: 12) {
+                            ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) {
+                                index, url in
+                                VoiceMemoRow(
+                                    index: index,
+                                    url: url,
+                                    isPlaying: activeAudioURL == url && audioPlayer?.isPlaying == true,
+                                    isPaused: activeAudioURL == url && isPlaybackPaused,
+                                    onTogglePlayback: {
+                                        togglePlayback(for: url)
+                                    },
+                                    onRestartPlayback: {
+                                        restartPlayback(for: url)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if !capsule.textNotes.isEmpty {
                     CapsuleSectionCard("Notes", systemImage: "note.text") {
                         VStack(alignment: .leading, spacing: 12) {
-                            ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) { index, note in
+                            ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) {
+                                index, note in
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text("Note \(index + 1)")
                                         .font(.caption)
@@ -55,95 +172,112 @@ struct CapsuleDetailView: View {
                 if !polaroidImages.isEmpty {
                     CapsuleSectionCard("Polaroids", systemImage: "photo.on.rectangle") {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 16) {
-                                ForEach(Array(polaroidImages.enumerated()), id: \.offset) { index, image in
+                            HStack(alignment: .top, spacing: 18) {
+                                ForEach(Array(polaroidImages.enumerated()), id: \.offset) {
+                                    index, image in
                                     VStack(alignment: .leading, spacing: 8) {
                                         Image(uiImage: image)
                                             .resizable()
                                             .scaledToFit()
                                             .frame(width: 220)
-                                            .clipShape(RoundedRectangle(cornerRadius: 18))
+                                            .shadow(
+                                                color: .black.opacity(0.12),
+                                                radius: 18,
+                                                y: 10
+                                            )
 
                                         Text("Polaroid \(index + 1)")
                                             .font(.footnote)
                                             .foregroundStyle(.secondary)
                                     }
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityLabel("Polaroid \(index + 1)")
                                 }
                             }
-                        }
-                    }
-                }
-
-                if !stickerImages.isEmpty {
-                    CapsuleSectionCard("Extracted Stickers", systemImage: "sparkles") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) {
-                                ForEach(Array(stickerImages.enumerated()), id: \.offset) { _, image in
-                                    Image(uiImage: image)
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 120, height: 120)
-                                        .padding(12)
-                                        .background(Color.orange.opacity(0.08))
-                                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if !capsule.audioPaths.isEmpty {
-                    CapsuleSectionCard("Ambient Audio", systemImage: "waveform") {
-                        VStack(spacing: 12) {
-                            ForEach(capsule.audioPaths, id: \.self) { url in
-                                AudioClipRow(
-                                    url: url,
-                                    isPlaying: activeAudioURL == url && audioPlayer?.isPlaying == true,
-                                    onTogglePlayback: {
-                                        togglePlayback(for: url)
-                                    }
-                                )
-                            }
+                            .padding(.vertical, 4)
                         }
                     }
                 }
             }
             .padding(20)
         }
-        .navigationTitle(capsule.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .background(Color(uiColor: .systemGroupedBackground))
-        .onDisappear {
-            stopPlayback()
+    }
+
+    private func revealCapsule(forceOpen: Bool = false) {
+        guard forceOpen || isDateUnlocked else { return }
+        guard !isRevealed else { return }
+
+        capsule.isOpened = true
+        try? modelContext.save()
+
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.success)
+
+        if accessibilityReduceMotion {
+            isRevealed = true
+        } else {
+            withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
+                isRevealed = true
+            }
         }
     }
 
     private func togglePlayback(for url: URL) {
-        if activeAudioURL == url, audioPlayer?.isPlaying == true {
+        guard FileManager.default.fileExists(atPath: url.path) else {
             stopPlayback()
+            return
+        }
+
+        if activeAudioURL == url, let audioPlayer {
+            if audioPlayer.isPlaying {
+                audioPlayer.pause()
+                isPlaybackPaused = true
+            } else {
+                audioPlayer.play()
+                isPlaybackPaused = false
+            }
             return
         }
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setCategory(.playback, mode: .spokenAudio)
             try session.setActive(true)
 
+            audioPlayer?.stop()
             let player = try AVAudioPlayer(contentsOf: url)
             player.prepareToPlay()
             player.play()
 
             audioPlayer = player
             activeAudioURL = url
+            isPlaybackPaused = false
         } catch {
             stopPlayback()
         }
+    }
+
+    private func restartPlayback(for url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            stopPlayback()
+            return
+        }
+
+        if activeAudioURL == url, let audioPlayer {
+            audioPlayer.currentTime = 0
+            audioPlayer.play()
+            isPlaybackPaused = false
+            return
+        }
+
+        togglePlayback(for: url)
     }
 
     private func stopPlayback() {
         audioPlayer?.stop()
         audioPlayer = nil
         activeAudioURL = nil
+        isPlaybackPaused = false
 
         do {
             try AVAudioSession.sharedInstance().setActive(false)
@@ -153,39 +287,148 @@ struct CapsuleDetailView: View {
     }
 }
 
-private struct CapsuleOverviewCard: View {
+private struct CapsuleSealHero: View {
+    let capsule: TimeCapsule
+    let isDateUnlocked: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Label(
+                    isDateUnlocked ? "Ready To Open" : "Sealed",
+                    systemImage: isDateUnlocked ? "lock.open.fill" : "lock.fill"
+                )
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial)
+                .clipShape(Capsule())
+
+                Spacer()
+            }
+
+            Image(systemName: "shippingbox.circle.fill")
+                .font(.system(size: 56))
+                .foregroundStyle(.orange)
+
+            Text(capsule.title)
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+
+            Text(
+                isDateUnlocked
+                    ? "Everything inside is ready to be unsealed."
+                    : "A future version of you is still waiting on this moment."
+            )
+            .font(.body)
+            .foregroundStyle(.secondary)
+
+            CapsuleMetaGrid(capsule: capsule)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.orange.opacity(0.28),
+                            Color.yellow.opacity(0.14),
+                            Color.white.opacity(0.72),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        )
+    }
+}
+
+private struct CapsuleRevealHero: View {
+    let capsule: TimeCapsule
+    let stickerImages: [UIImage]
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.orange.opacity(0.24),
+                            Color.yellow.opacity(0.1),
+                            Color.white.opacity(0.8),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            StickerScatterLayer(stickerImages: stickerImages)
+
+            VStack(alignment: .leading, spacing: 18) {
+                Label("Opened", systemImage: "sparkles")
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(capsule.title)
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+
+                    Text("Your capsule is open. Voice memos stay manual, photos stay tactile, and the burial context remains part of the story.")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+
+                CapsuleMetaGrid(capsule: capsule)
+            }
+            .padding(24)
+        }
+        .frame(maxWidth: .infinity, minHeight: 290, alignment: .topLeading)
+        .shadow(color: .orange.opacity(0.12), radius: 22, y: 12)
+    }
+}
+
+private struct CapsuleMetaGrid: View {
     let capsule: TimeCapsule
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(capsule.title)
-                .font(.title2.weight(.semibold))
+        VStack(alignment: .leading, spacing: 10) {
+            CapsuleMetaRow(
+                label: "Created",
+                value: capsule.creationDate.formatted(date: .abbreviated, time: .shortened)
+            )
+            CapsuleMetaRow(
+                label: "Unlocks",
+                value: capsule.unlockDate.formatted(date: .complete, time: .omitted)
+            )
 
-            VStack(alignment: .leading, spacing: 8) {
-                CapsuleMetaRow(
-                    label: "Created",
-                    value: capsule.creationDate.formatted(date: .abbreviated, time: .shortened)
-                )
-                CapsuleMetaRow(
-                    label: "Unlocks",
-                    value: capsule.unlockDate.formatted(date: .complete, time: .omitted)
-                )
+            if let locationSummary = capsule.locationSummary, capsule.isLocationLocked {
+                CapsuleMetaRow(label: "Buried At", value: locationSummary)
+            }
 
-                if capsule.isLocationLocked, let locationSummary = capsule.locationSummary {
-                    CapsuleMetaRow(label: "Buried At", value: locationSummary)
-                }
+            if let eventTitle = capsule.eventTitle {
+                CapsuleMetaRow(label: "Event", value: eventTitle)
             }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [Color.orange.opacity(0.18), Color.yellow.opacity(0.1)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 24))
+    }
+}
+
+private struct CapsuleInventoryRow: View {
+    let label: String
+    let count: Int
+    let singular: String
+
+    var body: some View {
+        HStack {
+            Text(label)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text("\(count) \(count == 1 ? singular : "\(singular)s")")
+                .fontWeight(.medium)
+        }
+        .font(.footnote)
     }
 }
 
@@ -198,7 +441,7 @@ private struct CapsuleMetaRow: View {
             Text(label)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
-                .frame(width: 60, alignment: .leading)
+                .frame(width: 62, alignment: .leading)
 
             Text(value)
                 .font(.footnote)
@@ -226,41 +469,149 @@ private struct CapsuleSectionCard<Content: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.9))
+        )
     }
 }
 
-private struct AudioClipRow: View {
+private struct CapsulePrimaryButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color.orange)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the capsule contents")
+    }
+}
+
+private struct VoiceMemoRow: View {
+    let index: Int
     let url: URL
     let isPlaying: Bool
+    let isPaused: Bool
     let onTogglePlayback: () -> Void
+    let onRestartPlayback: () -> Void
 
     private var isAvailable: Bool {
         FileManager.default.fileExists(atPath: url.path)
     }
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Button(action: onTogglePlayback) {
-                Image(systemName: isPlaying ? "stop.fill" : "play.fill")
-                    .font(.body.weight(.bold))
-                    .frame(width: 36, height: 36)
-                    .background(isAvailable ? Color.orange.opacity(0.18) : Color.gray.opacity(0.12))
-                    .clipShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!isAvailable)
+    private var title: String {
+        "Voice Memo \(index + 1)"
+    }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(url.lastPathComponent)
-                    .font(.subheadline.weight(.medium))
-                Text(isAvailable ? "Saved with this capsule" : "File unavailable on this device")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
+    private var subtitle: String {
+        if !isAvailable {
+            return "File unavailable on this device"
         }
+        if isPlaying {
+            return "Playing"
+        }
+        if isPaused {
+            return "Paused"
+        }
+        return "Tap play to listen"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Button(action: onTogglePlayback) {
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.body.weight(.bold))
+                        .frame(width: 38, height: 38)
+                        .background(
+                            isAvailable ? Color.orange.opacity(0.18) : Color.gray.opacity(0.12)
+                        )
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!isAvailable)
+                .accessibilityLabel(isPlaying ? "Pause \(title)" : "Play \(title)")
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Button("Restart") {
+                    onRestartPlayback()
+                }
+                .font(.footnote.weight(.semibold))
+                .disabled(!isAvailable)
+                .accessibilityLabel("Restart \(title)")
+            }
+
+            Text(url.deletingPathExtension().lastPathComponent)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+private struct StickerScatterLayer: View {
+    let stickerImages: [UIImage]
+
+    private let placements: [(offset: CGSize, rotation: Angle)] = [
+        (CGSize(width: 120, height: -48), .degrees(16)),
+        (CGSize(width: 222, height: 26), .degrees(-14)),
+        (CGSize(width: 38, height: 158), .degrees(-8)),
+        (CGSize(width: 236, height: 168), .degrees(12)),
+    ]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(stickerImages.prefix(4).enumerated()), id: \.offset) { index, image in
+                let placement = placements[index % placements.count]
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 84, height: 84)
+                    .padding(8)
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .rotationEffect(placement.rotation)
+                    .offset(placement.offset)
+                    .shadow(color: .black.opacity(0.1), radius: 12, y: 6)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct CapsuleBackdrop: View {
+    var body: some View {
+        LinearGradient(
+            colors: [
+                Color(uiColor: .systemGroupedBackground),
+                Color.orange.opacity(0.05),
+                Color.yellow.opacity(0.04),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }
