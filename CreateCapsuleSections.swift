@@ -121,19 +121,32 @@ struct CreateCapsuleLocationSection: View {
 struct CreateCapsuleAudioSection: View {
     let isRecording: Bool
     let recordedAudioURLs: [URL]
+    let onImportAudio: () -> Void
     let onToggleRecording: () -> Void
 
     var body: some View {
-        Section("Ambient Audio") {
-            Button(isRecording ? "Stop Recording" : "Record Ambient Audio") {
+        Section("Voice Recording") {
+            Text("Add a voice memo for the future. Playback stays manual when the capsule opens.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            Button("Import Existing Recording") {
+                onImportAudio()
+            }
+
+            Button(isRecording ? "Stop Recording" : "Record Voice Memo") {
                 onToggleRecording()
             }
             .foregroundStyle((isRecording ? .red : .primary))
 
-            ForEach(recordedAudioURLs, id: \.self) { url in
-                Text(url.lastPathComponent)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            ForEach(Array(recordedAudioURLs.enumerated()), id: \.element) { index, url in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Voice Memo \(index + 1)")
+                        .font(.subheadline.weight(.medium))
+                    Text(url.deletingPathExtension().lastPathComponent)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

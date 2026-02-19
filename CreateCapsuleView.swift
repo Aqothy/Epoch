@@ -2,6 +2,7 @@ import AVFoundation
 import PhotosUI
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 import UIKit
 
 struct CreateCapsuleView: View {
@@ -13,6 +14,7 @@ struct CreateCapsuleView: View {
 
     private enum CreateCapsuleAlert: String, Identifiable {
         case microphoneDenied
+        case voiceImportFailed
         case saveFailed
 
         var id: String { rawValue }
@@ -27,6 +29,7 @@ struct CreateCapsuleView: View {
     @State private var audioRecorder: AVAudioRecorder?
     @State private var currentRecordingURL: URL?
     @State private var isRecording = false
+    @State private var isImportingVoiceMemo = false
     @State private var presentedAlert: CreateCapsuleAlert?
 
     @State private var presentedSheet: CreateCapsuleSheet?
@@ -68,6 +71,7 @@ struct CreateCapsuleView: View {
                 CreateCapsuleAudioSection(
                     isRecording: isRecording,
                     recordedAudioURLs: draft.recordedAudioURLs,
+                    onImportAudio: { isImportingVoiceMemo = true },
                     onToggleRecording: toggleRecording
                 )
                 CreateCapsuleVisualSection(
@@ -88,7 +92,13 @@ struct CreateCapsuleView: View {
                     Alert(
                         title: Text("Microphone Access Needed"),
                         message: Text(
-                            "Enable microphone access in Settings to record ambient audio."),
+                            "Enable microphone access in Settings to record a voice memo."),
+                        dismissButton: .cancel(Text("OK"))
+                    )
+                case .voiceImportFailed:
+                    Alert(
+                        title: Text("Unable to Import Recording"),
+                        message: Text("Choose a supported audio file and try again."),
                         dismissButton: .cancel(Text("OK"))
                     )
                 case .saveFailed:
@@ -104,6 +114,13 @@ struct CreateCapsuleView: View {
                 case .eventPicker:
                     EventPickerSheet(onSelect: applyEventSelection)
                 }
+            }
+            .fileImporter(
+                isPresented: $isImportingVoiceMemo,
+                allowedContentTypes: [.audio],
+                allowsMultipleSelection: false
+            ) { result in
+                handleVoiceMemoImport(result)
             }
             .onChange(of: polaroidItems) { _, newItems in
                 let token = UUID()
@@ -228,10 +245,58 @@ struct CreateCapsuleView: View {
     }
 
     private func audioRecordingURL() -> URL {
+        persistentAudioURL(
+            for: "voice-memo-\(Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)))",
+            pathExtension: "m4a"
+        )
+    }
+
+    private func handleVoiceMemoImport(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let selectedURL = urls.first else {
+            if case .failure = result {
+                presentedAlert = .voiceImportFailed
+            }
+            return
+        }
+
+        do {
+            let importedURL = try persistImportedAudio(from: selectedURL)
+            draft.recordedAudioURLs.append(importedURL)
+        } catch {
+            presentedAlert = .voiceImportFailed
+        }
+    }
+
+    private func persistImportedAudio(from sourceURL: URL) throws -> URL {
+        let accessedSecurityScope = sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if accessedSecurityScope {
+                sourceURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let destinationURL = persistentAudioURL(
+            for: sourceURL.deletingPathExtension().lastPathComponent,
+            pathExtension: sourceURL.pathExtension
+        )
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            try FileManager.default.removeItem(at: destinationURL)
+        }
+
+        try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+        return destinationURL
+    }
+
+    private func persistentAudioURL(for baseName: String, pathExtension: String) -> URL {
         let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-        let filename = "ambient-\(UUID().uuidString).m4a"
-        return (directory ?? FileManager.default.temporaryDirectory).appendingPathComponent(
-            filename)
+            ?? FileManager.default.temporaryDirectory
+        let sanitizedBaseName = baseName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "/", with: "-")
+        let fallbackName = sanitizedBaseName.isEmpty ? "voice-memo" : sanitizedBaseName
+        return directory.appendingPathComponent("\(fallbackName)-\(UUID().uuidString)")
+            .appendingPathExtension(pathExtension)
     }
 
     private func requestMicrophonePermission() async -> Bool {

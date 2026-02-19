@@ -64,7 +64,7 @@ private struct CapsuleLibraryView: View {
                         "No Capsules Yet",
                         systemImage: "hourglass",
                         description: Text(
-                            "Create your first time capsule with journaling suggestions and ambient audio."
+                            "Create your first time capsule with notes, photos, and a personal voice recording."
                         )
                     )
                 }
@@ -86,6 +86,18 @@ private struct CapsuleLibraryView: View {
 private struct CapsuleRow: View {
     let capsule: TimeCapsule
 
+    private var statusSummary: String {
+        if capsule.isOpened {
+            return "Opened"
+        }
+
+        if capsule.unlockDate <= Date() {
+            return "Ready"
+        }
+
+        return "Sealed"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 8) {
@@ -98,6 +110,16 @@ private struct CapsuleRow: View {
                         .foregroundStyle(.orange)
                         .padding(.top, 4)
                 }
+
+                Spacer(minLength: 8)
+
+                Text(statusSummary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(capsule.isOpened ? .green : .orange)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background((capsule.isOpened ? Color.green : Color.orange).opacity(0.12))
+                    .clipShape(Capsule())
             }
 
             Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
