@@ -5,34 +5,48 @@ struct CapsuleWorldMapView: View {
     let capsules: [TimeCapsule]
 
     @State private var cameraPosition: MapCameraPosition = .automatic
+    @State private var selectedLocationGroup: BuriedCapsuleGroup?
     @State private var selectedCapsule: TimeCapsule?
 
     private var buriedCapsules: [TimeCapsule] {
         capsules.filter { $0.isLocationLocked && $0.hasBurialLocation }
     }
 
+    private var buriedCapsuleGroups: [BuriedCapsuleGroup] {
+        let groupedCapsules = Dictionary(grouping: buriedCapsules) { capsule in
+            BuriedCapsuleGroup.Key(coordinate: capsule.coordinate!)
+        }
+
+        return groupedCapsules
+            .compactMap { key, capsulesAtLocation in
+                BuriedCapsuleGroup(key: key, capsules: capsulesAtLocation)
+            }
+            .sorted { left, right in
+                left.primaryCapsule.creationDate > right.primaryCapsule.creationDate
+            }
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
                 Map(position: $cameraPosition) {
-                    ForEach(buriedCapsules) { capsule in
-                        if let coordinate = capsule.coordinate {
-                            Annotation(capsule.title, coordinate: coordinate, anchor: .bottom) {
-                                Button {
-                                    selectedCapsule = capsule
-                                } label: {
-                                    CapsuleMapPin(
-                                        title: capsule.title,
-                                        isSelected: selectedCapsule?.id == capsule.id
-                                    )
-                                }
-                                .buttonStyle(.plain)
+                    ForEach(buriedCapsuleGroups) { group in
+                        Annotation(group.pinTitle, coordinate: group.coordinate, anchor: .bottom) {
+                            Button {
+                                selectedLocationGroup = selectedLocationGroup?.id == group.id ? nil : group
+                            } label: {
+                                CapsuleMapPin(
+                                    title: group.pinTitle,
+                                    count: group.capsules.count,
+                                    isSelected: selectedLocationGroup?.id == group.id
+                                )
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
 
-                if buriedCapsules.isEmpty {
+                if buriedCapsuleGroups.isEmpty {
                     ContentUnavailableView(
                         "No Buried Capsules Yet",
                         systemImage: "globe.americas",
@@ -44,8 +58,23 @@ struct CapsuleWorldMapView: View {
             }
             .navigationTitle("World Map")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: buriedCapsules.map(\.id)) {
+            .task(id: buriedCapsuleGroups.map(\.id)) {
                 updateCameraPosition()
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let selectedLocationGroup {
+                    CapsuleMapSelectionPanel(
+                        group: selectedLocationGroup,
+                        onSelectCapsule: { capsule in
+                            selectedCapsule = capsule
+                        },
+                        onClose: {
+                            self.selectedLocationGroup = nil
+                        }
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                }
             }
             .sheet(item: $selectedCapsule) { capsule in
                 NavigationStack {
@@ -56,12 +85,12 @@ struct CapsuleWorldMapView: View {
     }
 
     private func updateCameraPosition() {
-        guard !buriedCapsules.isEmpty else {
+        guard !buriedCapsuleGroups.isEmpty else {
             cameraPosition = .automatic
             return
         }
 
-        let coordinates = buriedCapsules.compactMap(\.coordinate)
+        let coordinates = buriedCapsuleGroups.map(\.coordinate)
         guard let firstCoordinate = coordinates.first else {
             cameraPosition = .automatic
             return
@@ -93,8 +122,56 @@ struct CapsuleWorldMapView: View {
     }
 }
 
+private struct BuriedCapsuleGroup: Identifiable {
+    struct Key: Hashable {
+        let latitudeBucket: Int
+        let longitudeBucket: Int
+
+        init(coordinate: CLLocationCoordinate2D) {
+            latitudeBucket = Int((coordinate.latitude * 100_000).rounded())
+            longitudeBucket = Int((coordinate.longitude * 100_000).rounded())
+        }
+    }
+
+    let key: Key
+    let coordinate: CLLocationCoordinate2D
+    let capsules: [TimeCapsule]
+
+    init?(key: Key, capsules: [TimeCapsule]) {
+        guard !capsules.isEmpty else { return nil }
+
+        self.key = key
+        self.capsules = capsules.sorted { $0.creationDate > $1.creationDate }
+
+        let coordinates = capsules.compactMap(\.coordinate)
+        guard !coordinates.isEmpty else { return nil }
+
+        coordinate = CLLocationCoordinate2D(
+            latitude: coordinates.map(\.latitude).reduce(0, +) / Double(coordinates.count),
+            longitude: coordinates.map(\.longitude).reduce(0, +) / Double(coordinates.count)
+        )
+    }
+
+    var id: String {
+        "\(key.latitudeBucket):\(key.longitudeBucket)"
+    }
+
+    var primaryCapsule: TimeCapsule {
+        capsules[0]
+    }
+
+    var pinTitle: String {
+        capsules.count == 1 ? primaryCapsule.title : "\(capsules.count) Capsules"
+    }
+
+    var locationSummary: String {
+        primaryCapsule.locationSummary ?? TimeCapsule.formattedCoordinates(for: coordinate)
+    }
+}
+
 private struct CapsuleMapPin: View {
     let title: String
+    let count: Int
     let isSelected: Bool
 
     var body: some View {
@@ -111,6 +188,184 @@ private struct CapsuleMapPin: View {
                 .font(.title)
                 .foregroundStyle(isSelected ? .orange : .red)
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+                .overlay(alignment: .topTrailing) {
+                    if count > 1 {
+                        Text("\(count)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.orange)
+                            .clipShape(Capsule())
+                            .offset(x: 10, y: -6)
+                    }
+                }
         }
+    }
+}
+
+private struct CapsuleMapSelectionPanel: View {
+    let group: BuriedCapsuleGroup
+    let onSelectCapsule: (TimeCapsule) -> Void
+    let onClose: () -> Void
+
+    @State private var lookAroundScene: MKLookAroundScene?
+    @State private var isLoadingLookAround = false
+    @State private var lookAroundErrorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(group.capsules.count == 1 ? group.primaryCapsule.title : "\(group.capsules.count) Capsules Here")
+                        .font(.headline)
+
+                    Text(group.locationSummary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 8)
+
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .padding(10)
+                        .background(Color.secondary.opacity(0.12))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close map preview")
+            }
+
+            lookAroundSection
+
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach(group.capsules) { capsule in
+                        Button {
+                            onSelectCapsule(capsule)
+                        } label: {
+                            CapsuleMapSelectionRow(capsule: capsule)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: 220)
+        }
+        .padding(18)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: .black.opacity(0.08), radius: 20, y: 8)
+        .task(id: group.id) {
+            await loadLookAroundScene()
+        }
+    }
+
+    @ViewBuilder
+    private var lookAroundSection: some View {
+        Group {
+            if isLoadingLookAround {
+                ProgressView("Loading street view...")
+                    .frame(maxWidth: .infinity, minHeight: 180)
+                    .background(Color.secondary.opacity(0.08))
+            } else if let lookAroundScene {
+                LookAroundPreview(
+                    initialScene: lookAroundScene,
+                    allowsNavigation: true,
+                    showsRoadLabels: false,
+                    pointsOfInterest: .all,
+                    badgePosition: .topTrailing
+                )
+            } else {
+                VStack(spacing: 10) {
+                    Image(systemName: "binoculars.fill")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+
+                    Text("Street view isn't available for this spot yet.")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+
+                    if let lookAroundErrorMessage {
+                        Text(lookAroundErrorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 180)
+                .padding()
+                .background(Color.secondary.opacity(0.08))
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    @MainActor
+    private func loadLookAroundScene() async {
+        isLoadingLookAround = true
+        lookAroundScene = nil
+        lookAroundErrorMessage = nil
+
+        do {
+            lookAroundScene = try await requestLookAroundScene()
+        } catch {
+            lookAroundErrorMessage = error.localizedDescription
+        }
+
+        isLoadingLookAround = false
+    }
+
+    private func requestLookAroundScene() async throws -> MKLookAroundScene? {
+        let request = MKLookAroundSceneRequest(coordinate: group.coordinate)
+
+        return try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<MKLookAroundScene?, Error>) in
+            request.getSceneWithCompletionHandler { scene, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: scene)
+                }
+            }
+        }
+    }
+}
+
+private struct CapsuleMapSelectionRow: View {
+    let capsule: TimeCapsule
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: capsule.isOpened ? "shippingbox.fill" : "lock.circle.fill")
+                .font(.title3)
+                .foregroundStyle(capsule.isOpened ? .green : .orange)
+                .frame(width: 36, height: 36)
+                .background((capsule.isOpened ? Color.green : Color.orange).opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(capsule.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+
+                Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
