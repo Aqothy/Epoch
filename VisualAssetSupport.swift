@@ -8,10 +8,13 @@ enum VisualAssetLoadStyle {
     case sticker
 }
 
+struct LoadedVisualAsset: Sendable {
+    let data: Data
+}
+
 enum VisualAssetLoader {
-    @MainActor
     static func loadAsset(from item: PhotosPickerItem, style: VisualAssetLoadStyle)
-        async -> ProcessedVisualAsset?
+        async -> LoadedVisualAsset?
     {
         guard let sourceData = try? await item.loadTransferable(type: Data.self) else { return nil }
 
@@ -25,8 +28,8 @@ enum VisualAssetLoader {
             processedData = await VisualMemoryProcessor.shared.makeStickerData(from: sourceData)
         }
 
-        guard let processedData, let previewImage = UIImage(data: processedData) else { return nil }
-        return ProcessedVisualAsset(data: processedData, previewImage: previewImage)
+        guard let processedData else { return nil }
+        return LoadedVisualAsset(data: processedData)
     }
 }
 

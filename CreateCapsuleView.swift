@@ -334,7 +334,9 @@ struct CreateCapsuleView: View {
         for item in items {
             guard polaroidSelectionToken == token else { return }
 
-            if let asset = await VisualAssetLoader.loadAsset(from: item, style: .polaroid) {
+            if let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .polaroid),
+                let asset = ProcessedVisualAsset(data: loadedAsset.data)
+            {
                 processed.append(asset)
             }
         }
@@ -357,7 +359,8 @@ struct CreateCapsuleView: View {
             return
         }
 
-        guard let asset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
+        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
+            let asset = ProcessedVisualAsset(data: loadedAsset.data),
             stickerSelectionToken == token
         else {
             if stickerSelectionToken == token {

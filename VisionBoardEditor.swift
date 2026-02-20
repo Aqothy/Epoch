@@ -240,7 +240,11 @@ struct VisionBoardEditorView: View {
             basePhotoItem = nil
         }
 
-        board.baseAsset = await VisualAssetLoader.loadAsset(from: item, style: .original)
+        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .original) else {
+            board.baseAsset = nil
+            return
+        }
+        board.baseAsset = ProcessedVisualAsset(data: loadedAsset.data)
     }
 
     @MainActor
@@ -253,7 +257,11 @@ struct VisionBoardEditorView: View {
         }
 
         for item in items {
-            guard let asset = await VisualAssetLoader.loadAsset(from: item, style: .original) else { continue }
+            guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .original),
+                let asset = ProcessedVisualAsset(data: loadedAsset.data)
+            else {
+                continue
+            }
             addLayer(.makePhotoLayer(from: asset))
         }
     }
@@ -267,7 +275,11 @@ struct VisionBoardEditorView: View {
             stickerItem = nil
         }
 
-        guard let asset = await VisualAssetLoader.loadAsset(from: item, style: .sticker) else { return }
+        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
+            let asset = ProcessedVisualAsset(data: loadedAsset.data)
+        else {
+            return
+        }
         addLayer(.makeStickerLayer(from: asset))
     }
 
@@ -497,7 +509,7 @@ private struct VisionBoardLayerView: View {
                     dragStartCenter = layer.transform.center
                 }
 
-                let startCenter = dragStartCenter ?? layer.transform.center
+                let startCenter = dragStartCenter!
                 let proposedCenter = CGPoint(
                     x: startCenter.x + (value.translation.width / max(canvasSize.width, 1)),
                     y: startCenter.y + (value.translation.height / max(canvasSize.height, 1))
@@ -519,7 +531,7 @@ private struct VisionBoardLayerView: View {
                     scaleStart = layer.transform.scale
                 }
 
-                let startingScale = scaleStart ?? layer.transform.scale
+                let startingScale = scaleStart!
                 layer.transform.scale = min(max(startingScale * value.magnification, 0.45), 3.6)
             }
             .onEnded { _ in
@@ -537,7 +549,7 @@ private struct VisionBoardLayerView: View {
                     rotationStart = layer.transform.rotation
                 }
 
-                let startingRotation = rotationStart ?? layer.transform.rotation
+                let startingRotation = rotationStart!
                 layer.transform.rotation = startingRotation + value
             }
             .onEnded { _ in

@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     private enum AppTab: Hashable {
@@ -150,10 +151,16 @@ private struct CapsuleRow: View {
 
 private struct CapsuleRowCoverThumbnail: View {
     let capsule: TimeCapsule
+    @State private var coverImage: UIImage?
+
+    init(capsule: TimeCapsule) {
+        self.capsule = capsule
+        _coverImage = State(initialValue: capsule.coverImageData.flatMap(UIImage.init(data:)))
+    }
 
     var body: some View {
         Group {
-            if let coverImage = capsule.coverImage {
+            if let coverImage {
                 Image(uiImage: coverImage)
                     .resizable()
                     .scaledToFill()
@@ -173,5 +180,8 @@ private struct CapsuleRowCoverThumbnail: View {
         }
         .frame(width: 76, height: 76)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .onChange(of: capsule.coverImageData) { _, newValue in
+            coverImage = newValue.flatMap(UIImage.init(data:))
+        }
     }
 }

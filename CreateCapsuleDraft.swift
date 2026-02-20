@@ -3,7 +3,7 @@ import UIKit
 
 struct CreateCapsuleDraft {
     var title = ""
-    var unlockDate = Date()
+    var unlockDate = Calendar.autoupdatingCurrent.startOfDay(for: Date())
     var notes: [CapsuleNoteDraft] = [CapsuleNoteDraft()]
     var selectedEventTitle: String?
     var selectedEventSummary: String?
@@ -91,5 +91,11 @@ struct ProcessedVisualAsset: Identifiable {
         self.id = id
         self.data = data
         self.previewImage = previewImage
+    }
+
+    @MainActor
+    init?(id: UUID = UUID(), data: Data) {
+        guard let previewImage = UIImage(data: data) else { return nil }
+        self.init(id: id, data: data, previewImage: previewImage)
     }
 }

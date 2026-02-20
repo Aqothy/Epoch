@@ -6,10 +6,21 @@ struct CreateCapsuleBasicsSection: View {
     @Binding var title: String
     @Binding var unlockDate: Date
 
+    private var unlockDateBinding: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.autoupdatingCurrent.startOfDay(for: unlockDate)
+            },
+            set: { newValue in
+                unlockDate = Calendar.autoupdatingCurrent.startOfDay(for: newValue)
+            }
+        )
+    }
+
     var body: some View {
         Section("Basics") {
             TextField("Title", text: $title)
-            DatePicker("Unlock Date", selection: $unlockDate, displayedComponents: [.date])
+            DatePicker("Unlock Date", selection: unlockDateBinding, displayedComponents: [.date])
         }
     }
 }

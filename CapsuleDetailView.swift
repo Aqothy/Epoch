@@ -13,22 +13,16 @@ struct CapsuleDetailView: View {
     @State private var activeAudioURL: URL?
     @State private var isPlaybackPaused = false
     @State private var isRevealed: Bool
+    private let polaroidImages: [UIImage]
+    private let stickerImages: [UIImage]
+    private let coverImage: UIImage?
 
     init(capsule: TimeCapsule) {
         self.capsule = capsule
         _isRevealed = State(initialValue: capsule.isOpened)
-    }
-
-    private var polaroidImages: [UIImage] {
-        capsule.polaroidData.compactMap(UIImage.init(data:))
-    }
-
-    private var stickerImages: [UIImage] {
-        capsule.stickerData.compactMap(UIImage.init(data:))
-    }
-
-    private var coverImage: UIImage? {
-        capsule.coverImage
+        polaroidImages = capsule.polaroidData.compactMap(UIImage.init(data:))
+        stickerImages = capsule.stickerData.compactMap(UIImage.init(data:))
+        coverImage = capsule.coverImageData.flatMap(UIImage.init(data:))
     }
 
     private var isDateUnlocked: Bool {
