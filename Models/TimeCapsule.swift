@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import SwiftData
+import UIKit
 
 @Model
 class TimeCapsule {
@@ -20,6 +21,7 @@ class TimeCapsule {
 
     var polaroidData: [Data]
     var stickerData: [Data]
+    var coverImageData: Data?
     var audioPaths: [URL]
 
     var coordinate: CLLocationCoordinate2D? {
@@ -29,6 +31,11 @@ class TimeCapsule {
 
     var hasBurialLocation: Bool {
         coordinate != nil
+    }
+
+    var coverImage: UIImage? {
+        guard let coverImageData else { return nil }
+        return UIImage(data: coverImageData)
     }
 
     var locationSummary: String? {
@@ -57,6 +64,7 @@ class TimeCapsule {
         isLocationLocked: Bool = false,
         polaroidData: [Data] = [],
         stickerData: [Data] = [],
+        coverImageData: Data? = nil,
         audioPaths: [URL] = []
     ) {
         self.id = id
@@ -73,6 +81,7 @@ class TimeCapsule {
         self.isLocationLocked = isLocationLocked
         self.polaroidData = polaroidData
         self.stickerData = stickerData
+        self.coverImageData = coverImageData
         self.audioPaths = audioPaths
     }
 

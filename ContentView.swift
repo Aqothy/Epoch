@@ -99,47 +99,79 @@ private struct CapsuleRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 8) {
-                Text(capsule.title)
-                    .font(.headline)
+        HStack(alignment: .top, spacing: 14) {
+            CapsuleRowCoverThumbnail(capsule: capsule)
 
-                if capsule.isLocationLocked {
-                    Image(systemName: "location.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .padding(.top, 4)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top, spacing: 8) {
+                    Text(capsule.title)
+                        .font(.headline)
+
+                    if capsule.isLocationLocked {
+                        Image(systemName: "location.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .padding(.top, 4)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Text(statusSummary)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(capsule.isOpened ? .green : .orange)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background((capsule.isOpened ? Color.green : Color.orange).opacity(0.12))
+                        .clipShape(Capsule())
                 }
 
-                Spacer(minLength: 8)
-
-                Text(statusSummary)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(capsule.isOpened ? .green : .orange)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background((capsule.isOpened ? Color.green : Color.orange).opacity(0.12))
-                    .clipShape(Capsule())
-            }
-
-            Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            if let locationSummary = capsule.locationSummary, capsule.isLocationLocked {
-                Text(locationSummary)
-                    .font(.footnote)
+                Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
 
-            if let firstNote = capsule.textNotes.first {
-                Text(firstNote)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                if let locationSummary = capsule.locationSummary, capsule.isLocationLocked {
+                    Text(locationSummary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                if let firstNote = capsule.textNotes.first {
+                    Text(firstNote)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+private struct CapsuleRowCoverThumbnail: View {
+    let capsule: TimeCapsule
+
+    var body: some View {
+        Group {
+            if let coverImage = capsule.coverImage {
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    LinearGradient(
+                        colors: [Color.orange.opacity(0.28), Color.yellow.opacity(0.14)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+
+                    Image(systemName: "shippingbox.fill")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+        .frame(width: 76, height: 76)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

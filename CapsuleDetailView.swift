@@ -27,6 +27,10 @@ struct CapsuleDetailView: View {
         capsule.stickerData.compactMap(UIImage.init(data:))
     }
 
+    private var coverImage: UIImage? {
+        capsule.coverImage
+    }
+
     private var isDateUnlocked: Bool {
         capsule.unlockDate <= Date()
     }
@@ -50,7 +54,11 @@ struct CapsuleDetailView: View {
     private var sealedBody: some View {
         ScrollView {
             VStack(spacing: 24) {
-                CapsuleSealHero(capsule: capsule, isDateUnlocked: isDateUnlocked)
+                CapsuleSealHero(
+                    capsule: capsule,
+                    coverImage: coverImage,
+                    isDateUnlocked: isDateUnlocked
+                )
 
                 CapsuleSectionCard("Unsealing", systemImage: "lock.fill") {
                     VStack(alignment: .leading, spacing: 14) {
@@ -97,6 +105,11 @@ struct CapsuleDetailView: View {
                             count: capsule.audioPaths.count,
                             singular: "recording"
                         )
+                        CapsuleInventoryRow(
+                            label: "Cover",
+                            count: coverImage == nil ? 0 : 1,
+                            singular: "vision board"
+                        )
 
                         if capsule.isLocationLocked, let locationSummary = capsule.locationSummary {
                             Label(locationSummary, systemImage: "location.fill")
@@ -113,7 +126,11 @@ struct CapsuleDetailView: View {
     private var revealBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                CapsuleRevealHero(capsule: capsule, stickerImages: stickerImages)
+                CapsuleRevealHero(
+                    capsule: capsule,
+                    coverImage: coverImage,
+                    stickerImages: stickerImages
+                )
 
                 if !capsule.audioPaths.isEmpty {
                     CapsuleSectionCard("Voice Memos", systemImage: "waveform") {
@@ -289,10 +306,20 @@ struct CapsuleDetailView: View {
 
 private struct CapsuleSealHero: View {
     let capsule: TimeCapsule
+    let coverImage: UIImage?
     let isDateUnlocked: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if let coverImage {
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
+
             HStack {
                 Label(
                     isDateUnlocked ? "Ready To Open" : "Sealed",
@@ -345,6 +372,7 @@ private struct CapsuleSealHero: View {
 
 private struct CapsuleRevealHero: View {
     let capsule: TimeCapsule
+    let coverImage: UIImage?
     let stickerImages: [UIImage]
 
     var body: some View {
@@ -362,9 +390,20 @@ private struct CapsuleRevealHero: View {
                     )
                 )
 
-            StickerScatterLayer(stickerImages: stickerImages)
+            if coverImage == nil {
+                StickerScatterLayer(stickerImages: stickerImages)
+            }
 
             VStack(alignment: .leading, spacing: 18) {
+                if let coverImage {
+                    Image(uiImage: coverImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(4 / 3, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+
                 Label("Opened", systemImage: "sparkles")
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 12)

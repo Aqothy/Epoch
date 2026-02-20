@@ -8,6 +8,7 @@ import UIKit
 struct CreateCapsuleView: View {
     private enum CreateCapsuleSheet: String, Identifiable {
         case eventPicker
+        case visionBoard
 
         var id: String { rawValue }
     }
@@ -82,6 +83,14 @@ struct CreateCapsuleView: View {
                     polaroids: draft.polaroids,
                     stickers: draft.stickers
                 )
+                CreateCapsuleVisionBoardSection(
+                    coverImage: draft.visionBoard.coverPreviewImage,
+                    hasVisionBoard: draft.visionBoard.hasContent,
+                    onEditVisionBoard: { presentedSheet = .visionBoard },
+                    onRemoveVisionBoard: {
+                        draft.visionBoard = VisionBoardDraft()
+                    }
+                )
             }
             .navigationTitle("New Capsule")
             .toolbar { toolbarContent }
@@ -113,6 +122,10 @@ struct CreateCapsuleView: View {
                 switch destination {
                 case .eventPicker:
                     EventPickerSheet(onSelect: applyEventSelection)
+                case .visionBoard:
+                    VisionBoardEditorView(initialBoard: draft.visionBoard) { updatedBoard in
+                        draft.visionBoard = updatedBoard
+                    }
                 }
             }
             .fileImporter(
@@ -321,13 +334,8 @@ struct CreateCapsuleView: View {
         for item in items {
             guard polaroidSelectionToken == token else { return }
 
-            if let data = try? await item.loadTransferable(type: Data.self),
-                let polaroidData = await VisualMemoryProcessor.shared.makePolaroidData(from: data),
-                let previewImage = UIImage(data: polaroidData)
-            {
-                processed.append(
-                    ProcessedVisualAsset(data: polaroidData, previewImage: previewImage)
-                )
+            if let asset = await VisualAssetLoader.loadAsset(from: item, style: .polaroid) {
+                processed.append(asset)
             }
         }
 
@@ -349,9 +357,7 @@ struct CreateCapsuleView: View {
             return
         }
 
-        guard let data = try? await item.loadTransferable(type: Data.self),
-            let stickerData = await VisualMemoryProcessor.shared.makeStickerData(from: data),
-            let previewImage = UIImage(data: stickerData),
+        guard let asset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
             stickerSelectionToken == token
         else {
             if stickerSelectionToken == token {
@@ -360,6 +366,6 @@ struct CreateCapsuleView: View {
             return
         }
 
-        draft.stickers = [ProcessedVisualAsset(data: stickerData, previewImage: previewImage)]
+        draft.stickers = [asset]
     }
 }
