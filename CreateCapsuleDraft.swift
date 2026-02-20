@@ -14,6 +14,7 @@ struct CreateCapsuleDraft {
     var recordedAudioURLs: [URL] = []
     var polaroids: [ProcessedVisualAsset] = []
     var stickers: [ProcessedVisualAsset] = []
+    var visionBoard = VisionBoardDraft()
 
     var trimmedTitle: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -65,6 +66,7 @@ struct CreateCapsuleDraft {
             isLocationLocked: isLocationLocked && hasCapturedBurialLocation,
             polaroidData: polaroids.map(\.data),
             stickerData: stickers.map(\.data),
+            coverImageData: visionBoard.coverImageData,
             audioPaths: recordedAudioURLs
         )
     }

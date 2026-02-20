@@ -1,8 +1,8 @@
 import CoreGraphics
 import CoreImage
-import CoreImage.CIFilterBuiltins
 import ImageIO
 import UniformTypeIdentifiers
+import UIKit
 import Vision
 
 actor VisualMemoryProcessor {
@@ -11,31 +11,12 @@ actor VisualMemoryProcessor {
     private let context = CIContext()
 
     func makePolaroidData(from imageData: Data) -> Data? {
-        guard let sourceImage = cgImage(from: imageData) else { return nil }
-
-        let ciImage = CIImage(cgImage: sourceImage)
-        let sepia = CIFilter.sepiaTone()
-        sepia.inputImage = ciImage
-        sepia.intensity = 0.25
-
-        let controls = CIFilter.colorControls()
-        controls.inputImage = sepia.outputImage
-        controls.brightness = 0.04
-        controls.contrast = 1.12
-        controls.saturation = 1.1
-
-        guard let outputImage = controls.outputImage,
-            let filteredImage = context.createCGImage(outputImage, from: outputImage.extent),
-            let framedImage = addPolaroidFrame(to: filteredImage)
-        else {
-            return nil
-        }
-
-        return jpegData(from: framedImage, compressionQuality: 0.9)
+        guard let sourceImage = normalizedCGImage(from: imageData) else { return nil }
+        return jpegData(from: sourceImage, compressionQuality: 0.82)
     }
 
     func makeStickerData(from imageData: Data) -> Data? {
-        guard let sourceImage = cgImage(from: imageData) else { return nil }
+        guard let sourceImage = normalizedCGImage(from: imageData) else { return nil }
 
         let request = VNGenerateForegroundInstanceMaskRequest()
         let handler = VNImageRequestHandler(cgImage: sourceImage)
@@ -62,47 +43,19 @@ actor VisualMemoryProcessor {
         }
     }
 
-    private func cgImage(from data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
-    }
-
-    private func addPolaroidFrame(to image: CGImage) -> CGImage? {
-        let inset = 24
-        let bottomInset = 64
-        let width = image.width + (inset * 2)
-        let height = image.height + inset + bottomInset
-
-        guard
-            let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-            let context = CGContext(
-                data: nil,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: 0,
-                space: colorSpace,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        else {
-            return nil
+    private func normalizedCGImage(from data: Data) -> CGImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        if image.imageOrientation == .up, let cgImage = image.cgImage {
+            return cgImage
         }
 
-        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: 1, y: -1)
-        context.draw(
-            image,
-            in: CGRect(
-                x: CGFloat(inset),
-                y: CGFloat(inset),
-                width: CGFloat(image.width),
-                height: CGFloat(image.height)
-            )
-        )
-
-        return context.makeImage()
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
+        let normalizedImage = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+        return normalizedImage.cgImage
     }
 
     private func jpegData(from image: CGImage, compressionQuality: CGFloat) -> Data? {

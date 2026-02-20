@@ -164,7 +164,7 @@ struct CreateCapsuleVisualSection: View {
     var body: some View {
         Section("Visual Memories") {
             PhotosPicker(selection: $polaroidItems, maxSelectionCount: 6, matching: .images) {
-                Label("Add Polaroid Photos", systemImage: "photo")
+                VisualPickerLabel(title: "Add Polaroid Photos", systemImage: "photo")
             }
 
             if isProcessingPolaroids {
@@ -174,7 +174,7 @@ struct CreateCapsuleVisualSection: View {
             PolaroidPreviewStrip(polaroids: polaroids)
 
             PhotosPicker(selection: $stickerItem, matching: .images) {
-                Label("Extract Sticker", systemImage: "sparkles")
+                VisualPickerLabel(title: "Extract Sticker", systemImage: "sparkles")
             }
 
             if isProcessingSticker {
@@ -182,6 +182,42 @@ struct CreateCapsuleVisualSection: View {
             }
 
             StickerPreviewStrip(stickers: stickers)
+        }
+    }
+}
+
+struct CreateCapsuleVisionBoardSection: View {
+    let coverImage: UIImage?
+    let hasVisionBoard: Bool
+    let onEditVisionBoard: () -> Void
+    let onRemoveVisionBoard: () -> Void
+
+    var body: some View {
+        Section("Capsule Cover") {
+            Text("Build a vision board cover from an empty canvas or a base photo, then layer stickers, images, text, and finger drawing on top.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            Button(coverImage == nil ? "Create Vision Board" : "Edit Vision Board") {
+                onEditVisionBoard()
+            }
+
+            if let coverImage {
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                Button("Remove Cover", role: .destructive) {
+                    onRemoveVisionBoard()
+                }
+            } else if hasVisionBoard {
+                Label("Vision board is ready to keep editing", systemImage: "photo.stack")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }
