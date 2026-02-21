@@ -1,4 +1,4 @@
-import AVFoundation
+import SpriteKit
 import SwiftData
 import SwiftUI
 import UIKit
@@ -6,21 +6,21 @@ import UIKit
 struct CapsuleDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @Environment(\.modelContext) private var modelContext
+    @Namespace private var polaroidNamespace
 
     let capsule: TimeCapsule
 
-    @State private var audioPlayer: AVAudioPlayer?
-    @State private var activeAudioURL: URL?
-    @State private var isPlaybackPaused = false
+    @State private var audioPlayback = AudioPlaybackController()
     @State private var isRevealed: Bool
-    private let polaroidImages: [UIImage]
+    @State private var isOpeningSequence = false
+    @State private var selectedPolaroid: CapsulePolaroidMemory?
+
     private let stickerImages: [UIImage]
     private let coverImage: UIImage?
 
     init(capsule: TimeCapsule) {
         self.capsule = capsule
         _isRevealed = State(initialValue: capsule.isOpened)
-        polaroidImages = capsule.polaroidData.compactMap(UIImage.init(data:))
         stickerImages = capsule.stickerData.compactMap(UIImage.init(data:))
         coverImage = capsule.coverImageData.flatMap(UIImage.init(data:))
     }
@@ -29,118 +29,94 @@ struct CapsuleDetailView: View {
         capsule.unlockDate <= Date()
     }
 
+    private var polaroidMemories: [CapsulePolaroidMemory] {
+        capsule.polaroidMemories
+    }
+
     var body: some View {
-        Group {
-            if isRevealed {
-                revealBody
-            } else {
-                sealedBody
+        ZStack {
+            EpochMeshBackground()
+                .ignoresSafeArea()
+
+            Group {
+                if isRevealed {
+                    revealBody
+                } else {
+                    sealedBody
+                }
+            }
+
+            if isOpeningSequence {
+                CapsuleOpeningSequenceView()
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
+
+            if let selectedPolaroid {
+                PolaroidFocusOverlay(
+                    memory: selectedPolaroid,
+                    namespace: polaroidNamespace
+                ) {
+                    EpochHaptics.tap()
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                        self.selectedPolaroid = nil
+                    }
+                }
+                .zIndex(3)
             }
         }
         .navigationTitle(capsule.title)
         .navigationBarTitleDisplayMode(.inline)
-        .background(CapsuleBackdrop().ignoresSafeArea())
         .onDisappear {
-            stopPlayback()
+            audioPlayback.stopPlayback()
         }
     }
 
     private var sealedBody: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                CapsuleSealHero(
+            VStack {
+                CapsuleSuspenseHero(
                     capsule: capsule,
                     coverImage: coverImage,
                     isDateUnlocked: isDateUnlocked
-                )
-
-                CapsuleSectionCard("Unsealing", systemImage: "lock.fill") {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(
-                            isDateUnlocked
-                                ? "The unlock date has arrived. Open the capsule when you're ready."
-                                : "This capsule stays sealed until \(capsule.unlockDate.formatted(date: .complete, time: .omitted))."
-                        )
-                        .font(.body)
-
-                        if isDateUnlocked {
-                            CapsulePrimaryButton(title: "Open Capsule") {
-                                revealCapsule()
-                            }
-                        } else {
-                            CapsulePrimaryButton(
-                                title: "Developer Override (Open Now)",
-                                action: { revealCapsule(forceOpen: true) }
-                            )
-
-                            Text(
-                                "Burial location remains part of the story, but it never blocks opening."
-                            )
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        }
-                    }
+                ) {
+                    beginOpeningSequence(previewOnly: !isDateUnlocked)
                 }
-
-                CapsuleSectionCard("Inside This Capsule", systemImage: "shippingbox") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        CapsuleInventoryRow(
-                            label: "Notes",
-                            count: capsule.textNotes.count,
-                            singular: "note"
-                        )
-                        CapsuleInventoryRow(
-                            label: "Polaroids",
-                            count: polaroidImages.count,
-                            singular: "photo"
-                        )
-                        CapsuleInventoryRow(
-                            label: "Voice Memos",
-                            count: capsule.audioPaths.count,
-                            singular: "recording"
-                        )
-                        CapsuleInventoryRow(
-                            label: "Cover",
-                            count: coverImage == nil ? 0 : 1,
-                            singular: "vision board"
-                        )
-
-                        if capsule.isLocationLocked, let locationSummary = capsule.locationSummary {
-                            Label(locationSummary, systemImage: "location.fill")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                .frame(maxWidth: 680)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 28)
             }
-            .padding(20)
+            .frame(maxWidth: .infinity)
         }
     }
 
     private var revealBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                CapsuleRevealHero(
-                    capsule: capsule,
-                    coverImage: coverImage,
-                    stickerImages: stickerImages
-                )
+                CapsuleRevealHero(capsule: capsule, coverImage: coverImage)
 
                 if !capsule.audioPaths.isEmpty {
-                    CapsuleSectionCard("Voice Memos", systemImage: "waveform") {
-                        VStack(spacing: 12) {
-                            ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) {
-                                index, url in
+                    EpochCard {
+                        VStack(alignment: .leading, spacing: 14) {
+                            EpochSectionHeader(
+                                eyebrow: "Voice",
+                                title: "Hear the version of you that buried this",
+                                detail: "Playback stays intentional. Nothing auto-plays over the reveal."
+                            )
+
+                            ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) { index, url in
                                 VoiceMemoRow(
                                     index: index,
                                     url: url,
-                                    isPlaying: activeAudioURL == url && audioPlayer?.isPlaying == true,
-                                    isPaused: activeAudioURL == url && isPlaybackPaused,
+                                    isPlaying: audioPlayback.activeURL == url && audioPlayback.isPlaying,
+                                    isPaused: audioPlayback.activeURL == url && audioPlayback.isPaused,
                                     onTogglePlayback: {
-                                        togglePlayback(for: url)
+                                        EpochHaptics.tap()
+                                        audioPlayback.togglePlayback(for: url)
                                     },
                                     onRestartPlayback: {
-                                        restartPlayback(for: url)
+                                        EpochHaptics.tap()
+                                        audioPlayback.restartPlayback(for: url)
                                     }
                                 )
                             }
@@ -149,16 +125,25 @@ struct CapsuleDetailView: View {
                 }
 
                 if !capsule.textNotes.isEmpty {
-                    CapsuleSectionCard("Notes", systemImage: "note.text") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) {
-                                index, note in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text("Note \(index + 1)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text(note)
-                                        .font(.body)
+                    EpochCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            EpochSectionHeader(
+                                eyebrow: "Notes",
+                                title: "Little paper feelings",
+                                detail: "Square paper notes feel more tactile than a plain list."
+                            )
+
+                            ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) { index, note in
+                                StickyNoteCard(tint: index.isMultiple(of: 2) ? EpochPalette.cream : EpochPalette.peach.opacity(0.8)) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text("Note \(index + 1)")
+                                            .font(.system(.headline, design: .serif))
+                                            .foregroundStyle(EpochPalette.ink)
+
+                                        Text(note)
+                                            .font(.system(.body, design: .serif))
+                                            .foregroundStyle(EpochPalette.ink.opacity(0.88))
+                                    }
                                 }
                             }
                         }
@@ -166,260 +151,543 @@ struct CapsuleDetailView: View {
                 }
 
                 if let eventTitle = capsule.eventTitle ?? capsule.eventSummary {
-                    CapsuleSectionCard("Event Context", systemImage: "calendar") {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(eventTitle)
-                                .font(.headline)
+                    CapsuleEventStoryCard(
+                        title: eventTitle,
+                        summary: capsule.eventSummary,
+                        unlockDate: capsule.unlockDate
+                    )
+                }
 
-                            if let eventSummary = capsule.eventSummary, eventSummary != eventTitle {
-                                Text(eventSummary)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                if !polaroidMemories.isEmpty {
+                    EpochCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            EpochSectionHeader(
+                                eyebrow: "Polaroids",
+                                title: "Tap a photo and let it float forward",
+                                detail: "Each photo gets its own focus moment."
+                            )
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(alignment: .top, spacing: 18) {
+                                    ForEach(polaroidMemories) { memory in
+                                        Button {
+                                            EpochHaptics.emphasis()
+                                            withAnimation(.spring(response: 0.44, dampingFraction: 0.84)) {
+                                                selectedPolaroid = memory
+                                            }
+                                        } label: {
+                                            PolaroidFrame(image: memory.image, caption: memory.caption)
+                                                .frame(width: 220)
+                                                .matchedGeometryEffect(id: memory.id, in: polaroidNamespace)
+                                                .opacity(selectedPolaroid?.id == memory.id ? 0 : 1)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.vertical, 14)
+                                .padding(.horizontal, 8)
                             }
                         }
                     }
                 }
 
-                if !polaroidImages.isEmpty {
-                    CapsuleSectionCard("Polaroids", systemImage: "photo.on.rectangle") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 18) {
-                                ForEach(Array(polaroidImages.enumerated()), id: \.offset) {
-                                    index, image in
-                                    VStack(alignment: .leading, spacing: 8) {
+                if !stickerImages.isEmpty {
+                    EpochCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            EpochSectionHeader(
+                                eyebrow: "Stickers",
+                                title: "The little decorations you packed in",
+                                detail: "Stickers live in their own section instead of mixing into the polaroids."
+                            )
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 14) {
+                                    ForEach(Array(stickerImages.enumerated()), id: \.offset) { index, image in
                                         Image(uiImage: image)
                                             .resizable()
                                             .scaledToFit()
-                                            .frame(width: 220)
-                                            .shadow(
-                                                color: .black.opacity(0.12),
-                                                radius: 18,
-                                                y: 10
-                                            )
-
-                                        Text("Polaroid \(index + 1)")
-                                            .font(.footnote)
-                                            .foregroundStyle(.secondary)
+                                            .frame(width: 96, height: 96)
+                                            .padding(10)
+                                            .background(Color.white.opacity(0.84))
+                                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                            .rotationEffect(index.isMultiple(of: 2) ? .degrees(-6) : .degrees(6))
+                                            .shadow(color: Color.black.opacity(0.08), radius: 12, y: 8)
                                     }
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityLabel("Polaroid \(index + 1)")
                                 }
+                                .padding(.vertical, 8)
                             }
-                            .padding(.vertical, 4)
                         }
                     }
                 }
             }
-            .padding(20)
+            .frame(maxWidth: 980)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
         }
     }
 
-    private func revealCapsule(forceOpen: Bool = false) {
-        guard forceOpen || isDateUnlocked else { return }
-        guard !isRevealed else { return }
+    private func beginOpeningSequence(previewOnly: Bool = false) {
+        guard previewOnly || isDateUnlocked else { return }
+        guard !isOpeningSequence, !isRevealed else { return }
 
-        capsule.isOpened = true
-        try? modelContext.save()
-
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
+        EpochHaptics.emphasis()
 
         if accessibilityReduceMotion {
+            if !previewOnly {
+                revealCapsule()
+            }
+            return
+        }
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isOpeningSequence = true
+        }
+
+        Task {
+            try? await Task.sleep(for: .milliseconds(1450))
+            await MainActor.run {
+                isOpeningSequence = false
+                if !previewOnly {
+                    revealCapsule()
+                }
+            }
+        }
+    }
+
+    private func revealCapsule() {
+        capsule.isOpened = true
+        try? modelContext.save()
+        withAnimation(.spring(response: 0.68, dampingFraction: 0.84)) {
             isRevealed = true
-        } else {
-            withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
-                isRevealed = true
-            }
         }
+        EpochHaptics.celebrate()
     }
 
-    private func togglePlayback(for url: URL) {
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            stopPlayback()
-            return
-        }
-
-        if activeAudioURL == url, let audioPlayer {
-            if audioPlayer.isPlaying {
-                audioPlayer.pause()
-                isPlaybackPaused = true
-            } else {
-                audioPlayer.play()
-                isPlaybackPaused = false
-            }
-            return
-        }
-
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio)
-            try session.setActive(true)
-
-            audioPlayer?.stop()
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.prepareToPlay()
-            player.play()
-
-            audioPlayer = player
-            activeAudioURL = url
-            isPlaybackPaused = false
-        } catch {
-            stopPlayback()
-        }
-    }
-
-    private func restartPlayback(for url: URL) {
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            stopPlayback()
-            return
-        }
-
-        if activeAudioURL == url, let audioPlayer {
-            audioPlayer.currentTime = 0
-            audioPlayer.play()
-            isPlaybackPaused = false
-            return
-        }
-
-        togglePlayback(for: url)
-    }
-
-    private func stopPlayback() {
-        audioPlayer?.stop()
-        audioPlayer = nil
-        activeAudioURL = nil
-        isPlaybackPaused = false
-
-        do {
-            try AVAudioSession.sharedInstance().setActive(false)
-        } catch {
-            // Ignore playback teardown failures when leaving the screen.
-        }
-    }
 }
 
-private struct CapsuleSealHero: View {
+private struct CapsuleSuspenseHero: View {
     let capsule: TimeCapsule
     let coverImage: UIImage?
     let isDateUnlocked: Bool
+    let onOpen: () -> Void
+
+    @State private var pulse = false
+    @State private var float = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let coverImage {
-                Image(uiImage: coverImage)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity)
-                    .aspectRatio(4 / 3, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            }
+        VStack(spacing: 24) {
+            ZStack {
+                SuspenseParticlesView()
 
-            HStack {
-                Label(
-                    isDateUnlocked ? "Ready To Open" : "Sealed",
-                    systemImage: isDateUnlocked ? "lock.open.fill" : "lock.fill"
+                Group {
+                    if let coverImage {
+                        Image(uiImage: coverImage)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 320, height: 240)
+                            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                    } else {
+                        CardboardBoxSurface()
+                            .frame(width: 320, height: 240)
+                            .overlay {
+                                VStack(spacing: 14) {
+                                    Image(systemName: "shippingbox.fill")
+                                        .font(.system(size: 56, weight: .bold))
+                                        .foregroundStyle(Color.white.opacity(0.92))
+                                    Text("SEALED")
+                                        .font(.system(.headline, design: .rounded).weight(.black))
+                                        .tracking(4)
+                                        .foregroundStyle(Color.white.opacity(0.84))
+                                }
+                            }
+                    }
+                }
+                .shadow(color: EpochPalette.rose.opacity(pulse ? 0.24 : 0.08), radius: pulse ? 38 : 18, y: 18)
+                .scaleEffect(pulse ? 1.015 : 0.985)
+                .offset(y: float ? -6 : 4)
+            }
+            .frame(height: 360)
+
+            VStack(spacing: 12) {
+                EpochPill(
+                    title: isDateUnlocked ? "Ready to open" : "Locked until \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))",
+                    systemImage: isDateUnlocked ? "sparkles" : "lock.fill"
                 )
-                .font(.footnote.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.ultraThinMaterial)
-                .clipShape(Capsule())
 
-                Spacer()
+                Text(capsule.title)
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
+                    .multilineTextAlignment(.center)
+
+                if !capsule.capsuleDescription.isEmpty {
+                    Text(capsule.capsuleDescription)
+                        .font(.system(.body, design: .rounded))
+                        .foregroundStyle(EpochPalette.cocoa)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 520)
+                }
             }
 
-            Image(systemName: "shippingbox.circle.fill")
-                .font(.system(size: 56))
-                .foregroundStyle(.orange)
+            Button(isDateUnlocked ? "Open Capsule" : "Preview Opening") {
+                onOpen()
+            }
+            .buttonStyle(EpochPrimaryButtonStyle())
+            .frame(maxWidth: 340)
 
-            Text(capsule.title)
-                .font(.system(size: 34, weight: .bold, design: .rounded))
-
-            Text(
-                isDateUnlocked
-                    ? "Everything inside is ready to be unsealed."
-                    : "A future version of you is still waiting on this moment."
-            )
-            .font(.body)
-            .foregroundStyle(.secondary)
-
-            CapsuleMetaGrid(capsule: capsule)
+            if let locationSummary = capsule.locationSummary {
+                Text(locationSummary)
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+            }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color.orange.opacity(0.28),
-                            Color.yellow.opacity(0.14),
-                            Color.white.opacity(0.72),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
+        .frame(maxWidth: .infinity)
+        .padding(28)
+        .background(Color.white.opacity(0.38))
+        .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+            withAnimation(.easeInOut(duration: 2.1).repeatForever(autoreverses: true)) {
+                float = true
+            }
+        }
     }
 }
 
 private struct CapsuleRevealHero: View {
     let capsule: TimeCapsule
     let coverImage: UIImage?
-    let stickerImages: [UIImage]
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color.orange.opacity(0.24),
-                            Color.yellow.opacity(0.1),
-                            Color.white.opacity(0.8),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            if coverImage == nil {
-                StickerScatterLayer(stickerImages: stickerImages)
-            }
-
+        EpochCard {
             VStack(alignment: .leading, spacing: 18) {
-                if let coverImage {
-                    Image(uiImage: coverImage)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity)
-                        .aspectRatio(4 / 3, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                Group {
+                    if let coverImage {
+                        Image(uiImage: coverImage)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        CardboardBoxSurface()
+                            .overlay {
+                                VStack(spacing: 12) {
+                                    Image(systemName: "shippingbox.fill")
+                                        .font(.system(size: 44, weight: .bold))
+                                        .foregroundStyle(Color.white.opacity(0.92))
+                                    Text("OPENED")
+                                        .font(.system(.headline, design: .rounded).weight(.black))
+                                        .tracking(4)
+                                        .foregroundStyle(Color.white.opacity(0.84))
+                                }
+                            }
+                    }
                 }
+                .frame(maxWidth: .infinity)
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
 
-                Label("Opened", systemImage: "sparkles")
-                    .font(.footnote.weight(.semibold))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Capsule())
+                EpochPill(title: "Opened", systemImage: "sparkles")
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(capsule.title)
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                Text(capsule.title)
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
 
-                    Text("Your capsule is open. Voice memos stay manual, photos stay tactile, and the burial context remains part of the story.")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
+                if !capsule.capsuleDescription.isEmpty {
+                    Text(capsule.capsuleDescription)
+                        .font(.system(.body, design: .rounded))
+                        .foregroundStyle(EpochPalette.cocoa)
                 }
 
                 CapsuleMetaGrid(capsule: capsule)
             }
-            .padding(24)
         }
-        .frame(maxWidth: .infinity, minHeight: 290, alignment: .topLeading)
-        .shadow(color: .orange.opacity(0.12), radius: 22, y: 12)
+    }
+}
+
+private struct CapsuleOpeningSequenceView: View {
+    @State private var glow = false
+    @State private var lidOpen = false
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .ignoresSafeArea()
+
+            VStack(spacing: 20) {
+                ZStack {
+                    CapsuleOpeningParticlesView()
+                    LightBurstView()
+
+                    CardboardBoxSurface()
+                        .frame(width: 250, height: 180)
+                        .shadow(color: EpochPalette.rose.opacity(glow ? 0.34 : 0.16), radius: 36, y: 18)
+
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(Color(red: 233.0 / 255.0, green: 195.0 / 255.0, blue: 155.0 / 255.0))
+                        .frame(width: 250, height: 54)
+                        .rotation3DEffect(.degrees(lidOpen ? -108 : 0), axis: (x: 1, y: 0, z: 0), anchor: .top)
+                        .offset(y: -54)
+                }
+                .frame(height: 240)
+
+                Text("Unsealing capsule...")
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
+
+                Text("Just enough suspense before the reveal.")
+                    .font(.system(.body, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+            }
+            .padding(30)
+            .background(Color.white.opacity(0.86))
+            .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+            .padding(28)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
+                glow = true
+            }
+            withAnimation(.spring(response: 0.86, dampingFraction: 0.78)) {
+                lidOpen = true
+            }
+        }
+    }
+}
+
+private struct SuspenseParticlesView: View {
+    @State private var animate = false
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<18, id: \.self) { index in
+                Circle()
+                    .fill(index.isMultiple(of: 2) ? Color.white.opacity(0.72) : EpochPalette.peach.opacity(0.88))
+                    .frame(width: index.isMultiple(of: 3) ? 8 : 5, height: index.isMultiple(of: 3) ? 8 : 5)
+                    .offset(x: xOffset(for: index), y: animate ? yOffset(for: index) : yOffset(for: index) + 24)
+                    .blur(radius: index.isMultiple(of: 4) ? 0.5 : 0)
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                animate = true
+            }
+        }
+    }
+
+    private func xOffset(for index: Int) -> CGFloat {
+        let values: [CGFloat] = [-150, -124, -92, -68, -36, -8, 18, 46, 72, 108, 136, -116, -84, -28, 24, 84, 122, 148]
+        return values[index]
+    }
+
+    private func yOffset(for index: Int) -> CGFloat {
+        let values: [CGFloat] = [-96, -132, -148, -110, -168, -124, -156, -112, -146, -120, -90, 16, 34, 42, 28, 36, 20, 12]
+        return values[index]
+    }
+}
+
+private struct CapsuleEventStoryCard: View {
+    let title: String
+    let summary: String?
+    let unlockDate: Date
+
+    var body: some View {
+        EpochCard {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 14) {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [EpochPalette.rose, EpochPalette.coral],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 72, height: 88)
+                        .overlay {
+                            VStack(spacing: 6) {
+                                Image(systemName: "sparkles.tv.fill")
+                                    .font(.title2.weight(.bold))
+                                    .foregroundStyle(.white)
+                                Text(unlockDate.formatted(.dateTime.month(.abbreviated).day()))
+                                    .font(.system(.caption, design: .rounded).weight(.bold))
+                                    .foregroundStyle(.white.opacity(0.92))
+                            }
+                        }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Moment captured")
+                            .font(.caption.weight(.bold))
+                            .tracking(1.8)
+                            .foregroundStyle(EpochPalette.rose)
+
+                        Text(title)
+                            .font(.system(.title3, design: .rounded).weight(.bold))
+                            .foregroundStyle(EpochPalette.ink)
+
+                        if let summary, summary != title {
+                            Text(summary)
+                                .font(.system(.body, design: .rounded))
+                                .foregroundStyle(EpochPalette.cocoa)
+                        }
+                    }
+
+                    Spacer()
+                }
+                .padding(18)
+                .background(EpochPalette.cream.opacity(0.82))
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            }
+        }
+    }
+}
+
+private struct PolaroidFocusOverlay: View {
+    let memory: CapsulePolaroidMemory
+    let namespace: Namespace.ID
+    let onClose: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.42)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+
+            VStack(spacing: 18) {
+                PolaroidFrame(image: memory.image, caption: memory.caption, isFocused: true)
+                    .frame(maxWidth: 360)
+                    .matchedGeometryEffect(id: memory.id, in: namespace)
+                    .shadow(color: Color.black.opacity(0.28), radius: 34, y: 20)
+
+                Button("Close", action: onClose)
+                    .buttonStyle(EpochSecondaryButtonStyle())
+            }
+            .padding(24)
+            .transition(.opacity.combined(with: .scale(scale: 0.94)))
+        }
+    }
+}
+
+private struct CapsuleOpeningParticlesView: View {
+    var body: some View {
+        GeometryReader { proxy in
+            SpriteView(
+                scene: CapsuleOpeningParticleScene(size: proxy.size),
+                options: [.allowsTransparency]
+            )
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private final class CapsuleOpeningParticleScene: SKScene {
+    override init(size: CGSize) {
+        super.init(size: size)
+        scaleMode = .resizeFill
+        backgroundColor = .clear
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func didMove(to view: SKView) {
+        guard children.isEmpty else { return }
+        backgroundColor = .clear
+        addChild(makeGlowEmitter())
+        addChild(makeSparkEmitter())
+        addChild(makeDustEmitter())
+    }
+
+    private func makeGlowEmitter() -> SKEmitterNode {
+        let emitter = SKEmitterNode()
+        emitter.particleTexture = SKTexture(image: circleImage(color: UIColor.white.withAlphaComponent(0.9), diameter: 18))
+        emitter.particleBirthRate = 26
+        emitter.numParticlesToEmit = 120
+        emitter.particleLifetime = 1.6
+        emitter.particleLifetimeRange = 0.5
+        emitter.particleScale = 0.35
+        emitter.particleScaleRange = 0.22
+        emitter.particleAlpha = 0.85
+        emitter.particleAlphaSpeed = -0.55
+        emitter.emissionAngleRange = .pi * 2
+        emitter.particleSpeed = 120
+        emitter.particleSpeedRange = 90
+        emitter.particlePosition = CGPoint(x: size.width / 2, y: size.height / 2 + 10)
+        emitter.particleColorBlendFactor = 1
+        return emitter
+    }
+
+    private func makeSparkEmitter() -> SKEmitterNode {
+        let emitter = SKEmitterNode()
+        emitter.particleTexture = SKTexture(image: sparkleImage())
+        emitter.particleBirthRate = 18
+        emitter.numParticlesToEmit = 80
+        emitter.particleLifetime = 1.3
+        emitter.particleLifetimeRange = 0.4
+        emitter.particleScale = 0.42
+        emitter.particleScaleRange = 0.18
+        emitter.particleAlpha = 1
+        emitter.particleAlphaSpeed = -0.75
+        emitter.emissionAngleRange = .pi * 2
+        emitter.particleSpeed = 190
+        emitter.particleSpeedRange = 110
+        emitter.particlePosition = CGPoint(x: size.width / 2, y: size.height / 2 + 4)
+        emitter.particleRotationRange = .pi * 2
+        emitter.particleColorBlendFactor = 1
+        return emitter
+    }
+
+    private func makeDustEmitter() -> SKEmitterNode {
+        let emitter = SKEmitterNode()
+        emitter.particleTexture = SKTexture(image: circleImage(color: UIColor(red: 1, green: 0.86, blue: 0.74, alpha: 0.9), diameter: 10))
+        emitter.particleBirthRate = 34
+        emitter.numParticlesToEmit = 160
+        emitter.particleLifetime = 1.9
+        emitter.particleLifetimeRange = 0.7
+        emitter.particleScale = 0.28
+        emitter.particleScaleRange = 0.16
+        emitter.particleAlpha = 0.72
+        emitter.particleAlphaSpeed = -0.45
+        emitter.emissionAngleRange = .pi * 2
+        emitter.particleSpeed = 80
+        emitter.particleSpeedRange = 60
+        emitter.particlePosition = CGPoint(x: size.width / 2, y: size.height / 2)
+        emitter.particleColorBlendFactor = 1
+        return emitter
+    }
+
+    private func circleImage(color: UIColor, diameter: CGFloat) -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: diameter, height: diameter))
+        return renderer.image { context in
+            color.setFill()
+            context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: CGSize(width: diameter, height: diameter)))
+        }
+    }
+
+    private func sparkleImage() -> UIImage {
+        let size = CGSize(width: 26, height: 26)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { context in
+            let cg = context.cgContext
+            cg.translateBy(x: size.width / 2, y: size.height / 2)
+
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: 0, y: -11))
+            path.addLine(to: CGPoint(x: 3.6, y: -3.6))
+            path.addLine(to: CGPoint(x: 11, y: 0))
+            path.addLine(to: CGPoint(x: 3.6, y: 3.6))
+            path.addLine(to: CGPoint(x: 0, y: 11))
+            path.addLine(to: CGPoint(x: -3.6, y: 3.6))
+            path.addLine(to: CGPoint(x: -11, y: 0))
+            path.addLine(to: CGPoint(x: -3.6, y: -3.6))
+            path.close()
+
+            UIColor.white.setFill()
+            path.fill()
+        }
     }
 }
 
@@ -433,35 +701,14 @@ private struct CapsuleMetaGrid: View {
                 value: capsule.creationDate.formatted(date: .abbreviated, time: .shortened)
             )
             CapsuleMetaRow(
-                label: "Unlocks",
+                label: "Opens",
                 value: capsule.unlockDate.formatted(date: .complete, time: .omitted)
             )
 
-            if let locationSummary = capsule.locationSummary, capsule.isLocationLocked {
-                CapsuleMetaRow(label: "Buried At", value: locationSummary)
-            }
-
-            if let eventTitle = capsule.eventTitle {
-                CapsuleMetaRow(label: "Event", value: eventTitle)
+            if let locationSummary = capsule.locationSummary {
+                CapsuleMetaRow(label: "Buried", value: locationSummary)
             }
         }
-    }
-}
-
-private struct CapsuleInventoryRow: View {
-    let label: String
-    let count: Int
-    let singular: String
-
-    var body: some View {
-        HStack {
-            Text(label)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text("\(count) \(count == 1 ? singular : "\(singular)s")")
-                .fontWeight(.medium)
-        }
-        .font(.footnote)
     }
 }
 
@@ -472,59 +719,14 @@ private struct CapsuleMetaRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text(label)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 62, alignment: .leading)
+                .font(.system(.footnote, design: .rounded).weight(.bold))
+                .foregroundStyle(EpochPalette.cocoa)
+                .frame(width: 58, alignment: .leading)
 
             Text(value)
-                .font(.footnote)
+                .font(.system(.footnote, design: .rounded))
+                .foregroundStyle(EpochPalette.ink)
         }
-    }
-}
-
-private struct CapsuleSectionCard<Content: View>: View {
-    let title: String
-    let systemImage: String
-    let content: Content
-
-    init(_ title: String, systemImage: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.systemImage = systemImage
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(title, systemImage: systemImage)
-                .font(.headline)
-
-            content
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.9))
-        )
-    }
-}
-
-private struct CapsulePrimaryButton: View {
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color.orange)
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens the capsule contents")
     }
 }
 
@@ -558,93 +760,41 @@ private struct VoiceMemoRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Button(action: onTogglePlayback) {
-                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                        .font(.body.weight(.bold))
-                        .frame(width: 38, height: 38)
-                        .background(
-                            isAvailable ? Color.orange.opacity(0.18) : Color.gray.opacity(0.12)
-                        )
-                        .clipShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!isAvailable)
-                .accessibilityLabel(isPlaying ? "Pause \(title)" : "Play \(title)")
+        HStack(spacing: 14) {
+            Button(action: onTogglePlayback) {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(isAvailable ? EpochPalette.rose : Color.gray)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!isAvailable)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.subheadline.weight(.medium))
-                    Text(subtitle)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(.headline, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
 
-                Spacer()
+                Text(subtitle)
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
 
-                Button("Restart") {
-                    onRestartPlayback()
-                }
-                .font(.footnote.weight(.semibold))
-                .disabled(!isAvailable)
-                .accessibilityLabel("Restart \(title)")
+                Text(url.deletingPathExtension().lastPathComponent)
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa.opacity(0.9))
+                    .lineLimit(1)
             }
 
-            Text(url.deletingPathExtension().lastPathComponent)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            Spacer()
+
+            Button("Restart", action: onRestartPlayback)
+                .buttonStyle(EpochSecondaryButtonStyle())
+                .disabled(!isAvailable)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-}
-
-private struct StickerScatterLayer: View {
-    let stickerImages: [UIImage]
-
-    private let placements: [(offset: CGSize, rotation: Angle)] = [
-        (CGSize(width: 120, height: -48), .degrees(16)),
-        (CGSize(width: 222, height: 26), .degrees(-14)),
-        (CGSize(width: 38, height: 158), .degrees(-8)),
-        (CGSize(width: 236, height: 168), .degrees(12)),
-    ]
-
-    var body: some View {
-        ZStack {
-            ForEach(Array(stickerImages.prefix(4).enumerated()), id: \.offset) { index, image in
-                let placement = placements[index % placements.count]
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 84, height: 84)
-                    .padding(8)
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .rotationEffect(placement.rotation)
-                    .offset(placement.offset)
-                    .shadow(color: .black.opacity(0.1), radius: 12, y: 6)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct CapsuleBackdrop: View {
-    var body: some View {
-        LinearGradient(
-            colors: [
-                Color(uiColor: .systemGroupedBackground),
-                Color.orange.opacity(0.05),
-                Color.yellow.opacity(0.04),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+        .padding(16)
+        .background(EpochPalette.cream.opacity(0.76))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
