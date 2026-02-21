@@ -3,11 +3,11 @@ import UIKit
 
 struct CreateCapsuleDraft {
     var title = ""
+    var capsuleDescription = ""
     var unlockDate = Calendar.autoupdatingCurrent.startOfDay(for: Date())
     var notes: [CapsuleNoteDraft] = [CapsuleNoteDraft()]
     var selectedEventTitle: String?
     var selectedEventSummary: String?
-    var isLocationLocked = false
     var linkedLocationName: String?
     var latitude: Double?
     var longitude: Double?
@@ -18,6 +18,10 @@ struct CreateCapsuleDraft {
 
     var trimmedTitle: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var trimmedDescription: String {
+        capsuleDescription.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var textNotes: [String] {
@@ -57,14 +61,15 @@ struct CreateCapsuleDraft {
         TimeCapsule(
             title: trimmedTitle,
             unlockDate: unlockDate,
+            capsuleDescription: trimmedDescription,
             textNotes: textNotes,
             eventTitle: selectedEventTitle,
             eventSummary: selectedEventSummary,
-            linkedLocationName: isLocationLocked ? linkedLocationName : nil,
-            latitude: isLocationLocked ? latitude : nil,
-            longitude: isLocationLocked ? longitude : nil,
-            isLocationLocked: isLocationLocked && hasCapturedBurialLocation,
+            linkedLocationName: linkedLocationName,
+            latitude: latitude,
+            longitude: longitude,
             polaroidData: polaroids.map(\.data),
+            polaroidCaptions: polaroids.map { $0.caption.trimmingCharacters(in: .whitespacesAndNewlines) },
             stickerData: stickers.map(\.data),
             coverImageData: visionBoard.coverImageData,
             audioPaths: recordedAudioURLs
@@ -86,16 +91,18 @@ struct ProcessedVisualAsset: Identifiable {
     let id: UUID
     let data: Data
     let previewImage: UIImage
+    var caption: String
 
-    init(id: UUID = UUID(), data: Data, previewImage: UIImage) {
+    init(id: UUID = UUID(), data: Data, previewImage: UIImage, caption: String = "") {
         self.id = id
         self.data = data
         self.previewImage = previewImage
+        self.caption = caption
     }
 
     @MainActor
-    init?(id: UUID = UUID(), data: Data) {
+    init?(id: UUID = UUID(), data: Data, caption: String = "") {
         guard let previewImage = UIImage(data: data) else { return nil }
-        self.init(id: id, data: data, previewImage: previewImage)
+        self.init(id: id, data: data, previewImage: previewImage, caption: caption)
     }
 }

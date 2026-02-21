@@ -3,6 +3,12 @@ import Foundation
 import SwiftData
 import UIKit
 
+struct CapsulePolaroidMemory: Identifiable {
+    let id: Int
+    let image: UIImage
+    let caption: String
+}
+
 @Model
 class TimeCapsule {
     var id: UUID
@@ -11,15 +17,16 @@ class TimeCapsule {
     var unlockDate: Date
     var isOpened: Bool
 
+    var capsuleDescription: String
     var textNotes: [String]
     var eventTitle: String?
     var eventSummary: String?
     var linkedLocationName: String?
     var latitude: Double?
     var longitude: Double?
-    var isLocationLocked: Bool
 
     var polaroidData: [Data]
+    var polaroidCaptions: [String]
     var stickerData: [Data]
     var coverImageData: Data?
     var audioPaths: [URL]
@@ -36,6 +43,17 @@ class TimeCapsule {
     var coverImage: UIImage? {
         guard let coverImageData else { return nil }
         return UIImage(data: coverImageData)
+    }
+
+    var polaroidMemories: [CapsulePolaroidMemory] {
+        polaroidData.enumerated().compactMap { index, data in
+            guard let image = UIImage(data: data) else { return nil }
+            return CapsulePolaroidMemory(
+                id: index,
+                image: image,
+                caption: polaroidCaptions.indices.contains(index) ? polaroidCaptions[index] : ""
+            )
+        }
     }
 
     var locationSummary: String? {
@@ -55,14 +73,15 @@ class TimeCapsule {
         creationDate: Date = Date(),
         unlockDate: Date,
         isOpened: Bool = false,
+        capsuleDescription: String = "",
         textNotes: [String] = [],
         eventTitle: String? = nil,
         eventSummary: String? = nil,
         linkedLocationName: String? = nil,
         latitude: Double? = nil,
         longitude: Double? = nil,
-        isLocationLocked: Bool = false,
         polaroidData: [Data] = [],
+        polaroidCaptions: [String] = [],
         stickerData: [Data] = [],
         coverImageData: Data? = nil,
         audioPaths: [URL] = []
@@ -72,14 +91,15 @@ class TimeCapsule {
         self.creationDate = creationDate
         self.unlockDate = unlockDate
         self.isOpened = isOpened
+        self.capsuleDescription = capsuleDescription
         self.textNotes = textNotes
         self.eventTitle = eventTitle
         self.eventSummary = eventSummary
         self.linkedLocationName = linkedLocationName
         self.latitude = latitude
         self.longitude = longitude
-        self.isLocationLocked = isLocationLocked
         self.polaroidData = polaroidData
+        self.polaroidCaptions = polaroidCaptions
         self.stickerData = stickerData
         self.coverImageData = coverImageData
         self.audioPaths = audioPaths

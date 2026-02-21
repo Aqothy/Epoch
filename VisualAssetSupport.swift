@@ -52,7 +52,8 @@ struct VisualPickerLabel: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Color.orange.opacity(0.12))
+                .foregroundStyle(EpochPalette.ink)
+                .background(EpochPalette.cream.opacity(0.92))
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }

@@ -132,6 +132,7 @@ struct VisionBoardEditorView: View {
     @State private var isLoadingPhotos = false
     @State private var isLoadingSticker = false
     @State private var isDrawingEnabled = false
+    @State private var drawingColor: UIColor = .systemYellow
     @State private var textEditorState: VisionBoardTextEditorState?
 
     private var progressLabel: String {
@@ -152,41 +153,20 @@ struct VisionBoardEditorView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VisionBoardCanvas(
-                        board: $board,
-                        selectedLayerID: $selectedLayerID,
-                        isDrawingEnabled: isDrawingEnabled
-                    )
+            ZStack {
+                EpochMeshBackground()
+                    .ignoresSafeArea()
 
-                    Text("Base photo is optional. Drag, pinch, and rotate any text, photo, or sticker layer. Turn on Draw to sketch directly with your finger.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-
-                    if isLoadingBasePhoto || isLoadingPhotos || isLoadingSticker {
-                        ProgressView(progressLabel)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        canvasSection
+                        instructionsSection
+                        controlPanelSection
                     }
-
-                    VisionBoardControlPanel(
-                        board: $board,
-                        selectedLayerID: $selectedLayerID,
-                        isDrawingEnabled: $isDrawingEnabled,
-                        basePhotoItem: $basePhotoItem,
-                        overlayPhotoItems: $overlayPhotoItems,
-                        stickerItem: $stickerItem,
-                        onAddText: {
-                            textEditorState = VisionBoardTextEditorState(
-                                mode: .add,
-                                text: "",
-                                color: .white
-                            )
-                        },
-                        onEditSelectedText: beginEditingSelectedText,
-                        onDeleteSelection: deleteSelectedLayer
-                    )
+                    .frame(maxWidth: 980)
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(20)
             }
             .navigationTitle("Vision Board")
             .navigationBarTitleDisplayMode(.inline)
@@ -229,6 +209,66 @@ struct VisionBoardEditorView: View {
                 }
             }
         }
+    }
+
+    private var canvasSection: some View {
+        EpochCard {
+            VStack(alignment: .leading, spacing: 18) {
+                EpochSectionHeader(
+                    eyebrow: "Vision Board",
+                    title: "Build the front of the shoebox",
+                    detail: "Layer photos, stickers, words, and sketch marks until the cover looks like a keepsake, not a default editor."
+                )
+
+                VisionBoardCanvas(
+                    board: $board,
+                    selectedLayerID: $selectedLayerID,
+                    isDrawingEnabled: isDrawingEnabled,
+                    drawingColor: drawingColor
+                )
+            }
+        }
+    }
+
+    private var instructionsSection: some View {
+        EpochCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("How it works")
+                    .font(.system(.headline, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
+
+                Text("Base photo is optional. Drag, pinch, and rotate text, photos, and stickers. Turn on Draw to sketch directly with your finger.")
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+
+                if isLoadingBasePhoto || isLoadingPhotos || isLoadingSticker {
+                    Text(progressLabel)
+                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                        .foregroundStyle(EpochPalette.rose)
+                }
+            }
+        }
+    }
+
+    private var controlPanelSection: some View {
+        VisionBoardControlPanel(
+            board: $board,
+            selectedLayerID: $selectedLayerID,
+            isDrawingEnabled: $isDrawingEnabled,
+            drawingColor: $drawingColor,
+            basePhotoItem: $basePhotoItem,
+            overlayPhotoItems: $overlayPhotoItems,
+            stickerItem: $stickerItem,
+            onAddText: {
+                textEditorState = VisionBoardTextEditorState(
+                    mode: .add,
+                    text: "",
+                    color: .white
+                )
+            },
+            onEditSelectedText: beginEditingSelectedText,
+            onDeleteSelection: deleteSelectedLayer
+        )
     }
 
     @MainActor
@@ -344,6 +384,7 @@ private struct VisionBoardCanvas: View {
     @Binding var selectedLayerID: UUID?
 
     let isDrawingEnabled: Bool
+    let drawingColor: UIColor
 
     private let cornerRadius: CGFloat = 28
 
@@ -376,14 +417,15 @@ private struct VisionBoardCanvas: View {
 
                 VisionBoardDrawingCanvas(
                     drawingData: $board.drawingData,
-                    isDrawingEnabled: isDrawingEnabled
+                    isDrawingEnabled: isDrawingEnabled,
+                    drawingColor: drawingColor
                 )
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(
-                        isDrawingEnabled ? Color.orange : Color.black.opacity(0.08),
+                        isDrawingEnabled ? EpochPalette.rose : Color.black.opacity(0.08),
                         lineWidth: isDrawingEnabled ? 2 : 1
                     )
             }
@@ -414,18 +456,11 @@ private struct VisionBoardCanvas: View {
 private struct VisionBoardCanvasBackground: View {
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.98, green: 0.95, blue: 0.9),
-                    Color(red: 0.96, green: 0.91, blue: 0.84),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            CardboardBoxSurface()
 
             RoundedRectangle(cornerRadius: 42, style: .continuous)
-                .fill(Color.white.opacity(0.16))
-                .blur(radius: 20)
+                .fill(Color.white.opacity(0.12))
+                .blur(radius: 18)
                 .padding(18)
         }
     }
@@ -448,7 +483,7 @@ private struct VisionBoardLayerView: View {
             .overlay {
                 if isSelected && isInteractionEnabled {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color.orange, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                        .strokeBorder(EpochPalette.rose, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                 }
             }
             .rotationEffect(layer.transform.rotation)
@@ -491,11 +526,8 @@ private struct VisionBoardLayerView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(4)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
                 .frame(maxWidth: maxWidth)
-                .background(Color.black.opacity(0.18))
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 6)
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
         }
     }
 
@@ -569,6 +601,7 @@ private struct VisionBoardControlPanel: View {
     @Binding var board: VisionBoardDraft
     @Binding var selectedLayerID: UUID?
     @Binding var isDrawingEnabled: Bool
+    @Binding var drawingColor: UIColor
     @Binding var basePhotoItem: PhotosPickerItem?
     @Binding var overlayPhotoItems: [PhotosPickerItem]
     @Binding var stickerItem: PhotosPickerItem?
@@ -577,107 +610,143 @@ private struct VisionBoardControlPanel: View {
     let onEditSelectedText: () -> Void
     let onDeleteSelection: () -> Void
 
+    private let drawingColors: [UIColor] = [
+        .systemYellow,
+        .systemPink,
+        .systemMint,
+        .systemOrange,
+        .white,
+        .black,
+    ]
+
     private var selectedLayer: VisionBoardLayer? {
         guard let selectedLayerID else { return nil }
         return board.layers.first(where: { $0.id == selectedLayerID })
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    PhotosPicker(selection: $basePhotoItem, matching: .images) {
-                        VisualPickerLabel(
-                            title: board.baseAsset == nil ? "Base Photo" : "Change Base",
-                            systemImage: "photo.fill",
-                            style: .chip
-                        )
-                    }
+        EpochCard {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Editing tools")
+                    .font(.system(.headline, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
 
-                    PhotosPicker(selection: $overlayPhotoItems, maxSelectionCount: 6, matching: .images) {
-                        VisualPickerLabel(
-                            title: "Add Image",
-                            systemImage: "photo.on.rectangle.angled",
-                            style: .chip
-                        )
-                    }
-
-                    PhotosPicker(selection: $stickerItem, matching: .images) {
-                        VisualPickerLabel(
-                            title: "Add Sticker",
-                            systemImage: "sparkles",
-                            style: .chip
-                        )
-                    }
-
-                    Button(action: onAddText) {
-                        VisualPickerLabel(
-                            title: "Add Text",
-                            systemImage: "textformat",
-                            style: .chip
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        isDrawingEnabled.toggle()
-                        selectedLayerID = nil
-                    } label: {
-                        VisualPickerLabel(
-                            title: isDrawingEnabled ? "Stop Draw" : "Draw",
-                            systemImage: isDrawingEnabled ? "hand.draw.fill" : "hand.draw",
-                            style: .chip
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            if let selectedLayer {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Selected Layer")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
+                ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
-                        if selectedLayer.content.isTextLayer {
-                            Button("Edit Text") {
-                                onEditSelectedText()
+                        PhotosPicker(selection: $basePhotoItem, matching: .images) {
+                            VisualPickerLabel(
+                                title: board.baseAsset == nil ? "Base Photo" : "Change Base",
+                                systemImage: "photo.fill",
+                                style: .chip
+                            )
+                        }
+
+                        PhotosPicker(selection: $overlayPhotoItems, maxSelectionCount: 6, matching: .images) {
+                            VisualPickerLabel(
+                                title: "Add Image",
+                                systemImage: "photo.on.rectangle.angled",
+                                style: .chip
+                            )
+                        }
+
+                        PhotosPicker(selection: $stickerItem, matching: .images) {
+                            VisualPickerLabel(
+                                title: "Add Sticker",
+                                systemImage: "sparkles",
+                                style: .chip
+                            )
+                        }
+
+                        Button(action: onAddText) {
+                            VisualPickerLabel(
+                                title: "Add Text",
+                                systemImage: "textformat",
+                                style: .chip
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            isDrawingEnabled.toggle()
+                            selectedLayerID = nil
+                        } label: {
+                            VisualPickerLabel(
+                                title: isDrawingEnabled ? "Stop Draw" : "Draw",
+                                systemImage: isDrawingEnabled ? "hand.draw.fill" : "hand.draw",
+                                style: .chip
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if isDrawingEnabled {
+                    HStack(spacing: 10) {
+                        ForEach(drawingColors, id: \.self) { color in
+                            Button {
+                                drawingColor = color
+                            } label: {
+                                Circle()
+                                    .fill(Color(uiColor: color))
+                                    .frame(width: 28, height: 28)
+                                    .overlay {
+                                        Circle()
+                                            .strokeBorder(
+                                                drawingColor == color ? EpochPalette.rose : Color.clear,
+                                                lineWidth: 3
+                                            )
+                                    }
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.orange)
+                            .buttonStyle(.plain)
                         }
+                    }
+                }
 
-                        Button("Remove Layer", role: .destructive) {
-                            onDeleteSelection()
+                if let selectedLayer {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Selected layer")
+                            .font(.system(.footnote, design: .rounded).weight(.semibold))
+                            .foregroundStyle(EpochPalette.cocoa)
+
+                        HStack(spacing: 12) {
+                            if selectedLayer.content.isTextLayer {
+                                Button("Edit Text") {
+                                    onEditSelectedText()
+                                }
+                                .buttonStyle(EpochSecondaryButtonStyle())
+                            }
+
+                            Button("Remove Layer", role: .destructive) {
+                                onDeleteSelection()
+                            }
+                            .buttonStyle(EpochSecondaryButtonStyle())
                         }
-                        .buttonStyle(.bordered)
                     }
                 }
-            }
 
-            HStack(spacing: 12) {
-                if board.baseAsset != nil {
-                    Button("Remove Base") {
-                        board.baseAsset = nil
+                HStack(spacing: 12) {
+                    if board.baseAsset != nil {
+                        Button("Remove Base") {
+                            board.baseAsset = nil
+                        }
+                        .buttonStyle(EpochSecondaryButtonStyle())
                     }
-                    .buttonStyle(.bordered)
-                }
 
-                if !board.drawingData.isEmpty {
-                    Button("Clear Drawing", role: .destructive) {
-                        board.drawingData = Data()
+                    if !board.drawingData.isEmpty {
+                        Button("Clear Drawing", role: .destructive) {
+                            board.drawingData = Data()
+                        }
+                        .buttonStyle(EpochSecondaryButtonStyle())
                     }
-                    .buttonStyle(.bordered)
-                }
 
-                if board.hasContent {
-                    Button("Clear Board", role: .destructive) {
-                        board = VisionBoardDraft()
-                        selectedLayerID = nil
-                        isDrawingEnabled = false
+                    if board.hasContent {
+                        Button("Clear Board", role: .destructive) {
+                            board = VisionBoardDraft()
+                            selectedLayerID = nil
+                            isDrawingEnabled = false
+                        }
+                        .buttonStyle(EpochSecondaryButtonStyle())
                     }
-                    .buttonStyle(.bordered)
                 }
             }
         }
@@ -774,6 +843,7 @@ private struct VisionBoardDrawingCanvas: UIViewRepresentable {
     @Binding var drawingData: Data
 
     let isDrawingEnabled: Bool
+    let drawingColor: UIColor
 
     func makeCoordinator() -> Coordinator {
         Coordinator(drawingData: $drawingData)
@@ -788,7 +858,7 @@ private struct VisionBoardDrawingCanvas: UIViewRepresentable {
         canvasView.isScrollEnabled = false
         canvasView.minimumZoomScale = 1
         canvasView.maximumZoomScale = 1
-        canvasView.tool = PKInkingTool(.marker, color: .systemYellow, width: 12)
+        canvasView.tool = PKInkingTool(.marker, color: drawingColor, width: 12)
         return canvasView
     }
 
@@ -796,6 +866,7 @@ private struct VisionBoardDrawingCanvas: UIViewRepresentable {
         if uiView.drawing.dataRepresentation() != drawingData {
             uiView.drawing = (try? PKDrawing(data: drawingData)) ?? PKDrawing()
         }
+        uiView.tool = PKInkingTool(.marker, color: drawingColor, width: 12)
         uiView.isUserInteractionEnabled = isDrawingEnabled
     }
 
@@ -942,7 +1013,6 @@ private enum VisionBoardRenderer {
         )
         let maxWidth = max(canvasSize.width * transform.widthRatio * transform.scale, 180)
         let fontSize = max(canvasSize.width * textContent.fontSizeRatio * transform.scale, 28)
-        let inset = CGSize(width: 22, height: 16)
 
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.alignment = .center
@@ -955,30 +1025,22 @@ private enum VisionBoardRenderer {
         ]
         let attributedText = NSAttributedString(string: textContent.text, attributes: attributes)
         let textBounds = attributedText.boundingRect(
-            with: CGSize(width: maxWidth - (inset.width * 2), height: .greatestFiniteMagnitude),
+            with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             context: nil
         )
 
-        let bubbleSize = CGSize(
-            width: min(maxWidth, ceil(textBounds.width) + (inset.width * 2)),
-            height: ceil(textBounds.height) + (inset.height * 2)
+        let textRect = CGRect(
+            x: -min(maxWidth, ceil(textBounds.width)) / 2,
+            y: -ceil(textBounds.height) / 2,
+            width: min(maxWidth, ceil(textBounds.width)),
+            height: ceil(textBounds.height)
         )
-        let bubbleRect = CGRect(
-            x: -bubbleSize.width / 2,
-            y: -bubbleSize.height / 2,
-            width: bubbleSize.width,
-            height: bubbleSize.height
-        )
-        let textRect = bubbleRect.insetBy(dx: inset.width, dy: inset.height)
 
         context.saveGState()
         context.translateBy(x: center.x, y: center.y)
         context.rotate(by: transform.rotation.radians)
-
-        let bubblePath = UIBezierPath(roundedRect: bubbleRect, cornerRadius: 26)
-        UIColor.black.withAlphaComponent(0.18).setFill()
-        bubblePath.fill()
+        context.setShadow(offset: CGSize(width: 0, height: 4), blur: 8, color: UIColor.black.withAlphaComponent(0.18).cgColor)
 
         attributedText.draw(
             with: textRect,

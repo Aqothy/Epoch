@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import Observation
 
 struct CapsuleBurialLocation: Equatable {
     let latitude: Double
@@ -8,10 +9,11 @@ struct CapsuleBurialLocation: Equatable {
 }
 
 @MainActor
-class CapsuleLocationManager: NSObject, ObservableObject {
-    @Published private(set) var capturedLocation: CapsuleBurialLocation?
-    @Published private(set) var isRequestingLocation = false
-    @Published private(set) var errorMessage: String?
+@Observable
+class CapsuleLocationManager: NSObject {
+    private(set) var capturedLocation: CapsuleBurialLocation?
+    private(set) var isRequestingLocation = false
+    private(set) var errorMessage: String?
 
     private let manager = CLLocationManager()
     private let geocoder = CLGeocoder()
