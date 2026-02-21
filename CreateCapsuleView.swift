@@ -25,21 +25,25 @@ struct CreateCapsuleView: View {
     @Environment(\.modelContext) private var modelContext
 
     @State private var draft = CreateCapsuleDraft()
-    @StateObject private var locationManager = CapsuleLocationManager()
+    @State private var locationManager = CapsuleLocationManager()
+    @State private var audioPlayback = AudioPlaybackController()
 
     @State private var audioRecorder: AVAudioRecorder?
     @State private var currentRecordingURL: URL?
     @State private var isRecording = false
     @State private var isImportingVoiceMemo = false
     @State private var presentedAlert: CreateCapsuleAlert?
-
     @State private var presentedSheet: CreateCapsuleSheet?
+
     @State private var polaroidItems: [PhotosPickerItem] = []
-    @State private var stickerItem: PhotosPickerItem?
+    @State private var stickerItems: [PhotosPickerItem] = []
     @State private var isProcessingPolaroids = false
     @State private var isProcessingSticker = false
     @State private var polaroidSelectionToken = UUID()
     @State private var stickerSelectionToken = UUID()
+    @State private var hasRequestedInitialLocation = false
+    @State private var isSealingCapsule = false
+    @FocusState private var focusedField: CapsuleComposerField?
 
     private var canSave: Bool {
         !draft.trimmedTitle.isEmpty
@@ -47,61 +51,68 @@ struct CreateCapsuleView: View {
             && !isProcessingSticker
             && !isRecording
             && !locationManager.isRequestingLocation
-            && (!draft.isLocationLocked || draft.hasCapturedBurialLocation)
+            && draft.hasCapturedBurialLocation
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                CreateCapsuleBasicsSection(
-                    title: $draft.title,
-                    unlockDate: $draft.unlockDate
-                )
-                CreateCapsuleNotesSection(notes: $draft.notes)
-                CreateCapsuleEventSection(
-                    selectedEventSummary: draft.selectedEventSummary,
-                    onPickEvent: { presentedSheet = .eventPicker }
-                )
-                CreateCapsuleLocationSection(
-                    isLocationLocked: $draft.isLocationLocked,
-                    isRequestingLocation: locationManager.isRequestingLocation,
-                    locationSummary: draft.burialLocationSummary,
-                    errorMessage: locationManager.errorMessage,
-                    onRefreshLocation: refreshBurialLocation
-                )
-                CreateCapsuleAudioSection(
-                    isRecording: isRecording,
-                    recordedAudioURLs: draft.recordedAudioURLs,
-                    onImportAudio: { isImportingVoiceMemo = true },
-                    onToggleRecording: toggleRecording
-                )
-                CreateCapsuleVisualSection(
-                    polaroidItems: $polaroidItems,
-                    stickerItem: $stickerItem,
-                    isProcessingPolaroids: isProcessingPolaroids,
-                    isProcessingSticker: isProcessingSticker,
-                    polaroids: draft.polaroids,
-                    stickers: draft.stickers
-                )
-                CreateCapsuleVisionBoardSection(
-                    coverImage: draft.visionBoard.coverPreviewImage,
-                    hasVisionBoard: draft.visionBoard.hasContent,
-                    onEditVisionBoard: { presentedSheet = .visionBoard },
-                    onRemoveVisionBoard: {
-                        draft.visionBoard = VisionBoardDraft()
+            ZStack {
+                EpochMeshBackground()
+                    .ignoresSafeArea()
+
+                GeometryReader { proxy in
+                    ScrollView {
+                        composerLayout(for: proxy.size.width)
                     }
-                )
+                }
             }
             .navigationTitle("New Capsule")
-            .toolbar { toolbarContent }
-            .scrollDismissesKeyboard(.interactively)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+
+                    Button("Done") {
+                        focusedField = nil
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 10) {
+                    if !canSave {
+                        Text(saveHint)
+                            .font(.system(.footnote, design: .rounded))
+                            .foregroundStyle(EpochPalette.cocoa)
+                    }
+
+                    Button("Seal Capsule") {
+                        beginSealingSequence()
+                    }
+                    .buttonStyle(EpochPrimaryButtonStyle())
+                    .disabled(!canSave || isSealingCapsule)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 18)
+                .background(.ultraThinMaterial)
+            }
+            .overlay {
+                if isSealingCapsule {
+                    CapsuleSealingOverlay()
+                        .transition(.opacity)
+                }
+            }
             .alert(item: $presentedAlert) { alert in
                 switch alert {
                 case .microphoneDenied:
                     Alert(
                         title: Text("Microphone Access Needed"),
-                        message: Text(
-                            "Enable microphone access in Settings to record a voice memo."),
+                        message: Text("Enable microphone access in Settings to record a voice memo."),
                         dismissButton: .cancel(Text("OK"))
                     )
                 case .voiceImportFailed:
@@ -135,6 +146,11 @@ struct CreateCapsuleView: View {
             ) { result in
                 handleVoiceMemoImport(result)
             }
+            .onAppear {
+                guard !hasRequestedInitialLocation else { return }
+                hasRequestedInitialLocation = true
+                refreshBurialLocation()
+            }
             .onChange(of: polaroidItems) { _, newItems in
                 let token = UUID()
                 polaroidSelectionToken = token
@@ -142,40 +158,165 @@ struct CreateCapsuleView: View {
                     await refreshPolaroids(from: newItems, token: token)
                 }
             }
-            .onChange(of: stickerItem) { _, newItem in
+            .onChange(of: stickerItems) { _, newItems in
                 let token = UUID()
                 stickerSelectionToken = token
                 Task {
-                    await refreshSticker(from: newItem, token: token)
-                }
-            }
-            .onChange(of: draft.isLocationLocked) { _, isLocationLocked in
-                if isLocationLocked {
-                    refreshBurialLocation()
-                } else {
-                    locationManager.clearCapturedLocation()
-                    draft.clearBurialLocation()
+                    await refreshStickers(from: newItems, token: token)
                 }
             }
             .onChange(of: locationManager.capturedLocation) { _, capturedLocation in
-                guard draft.isLocationLocked else { return }
                 draft.applyBurialLocation(capturedLocation)
             }
+            .onDisappear {
+                audioPlayback.stopPlayback()
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
-    private var toolbarContent: some ToolbarContent {
+    @ViewBuilder
+    private func composerLayout(for width: CGFloat) -> some View {
+        let isWide = width >= 900
+
         Group {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") {
-                    dismiss()
+            if isWide {
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(spacing: 20) {
+                        heroSection
+                        notesSection
+                        visualsSection
+                    }
+                    .frame(maxWidth: 520)
+
+                    VStack(spacing: 20) {
+                        eventSection
+                        locationSection
+                        audioSection
+                        visionBoardSection
+                    }
+                    .frame(maxWidth: 420)
+                }
+            } else {
+                VStack(spacing: 20) {
+                    heroSection
+                    notesSection
+                    eventSection
+                    locationSection
+                    audioSection
+                    visualsSection
+                    visionBoardSection
                 }
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    saveCapsule()
-                }
-                .disabled(!canSave)
+        }
+        .frame(maxWidth: isWide ? 980 : 760)
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 120)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var heroSection: some View {
+        CreateCapsuleHeroCard(
+            title: $draft.title,
+            description: $draft.capsuleDescription,
+            unlockDate: $draft.unlockDate,
+            focusedField: $focusedField,
+            locationSummary: draft.burialLocationSummary,
+            isRequestingLocation: locationManager.isRequestingLocation
+        )
+    }
+
+    private var notesSection: some View {
+        CreateCapsuleNotesSection(notes: $draft.notes, focusedField: $focusedField)
+    }
+
+    private var eventSection: some View {
+        CreateCapsuleEventSection(
+            selectedEventSummary: draft.selectedEventSummary,
+            onPickEvent: { presentedSheet = .eventPicker }
+        )
+    }
+
+    private var locationSection: some View {
+        CreateCapsuleLocationSection(
+            isRequestingLocation: locationManager.isRequestingLocation,
+            locationSummary: draft.burialLocationSummary,
+            errorMessage: locationManager.errorMessage,
+            onRefreshLocation: refreshBurialLocation
+        )
+    }
+
+    private var audioSection: some View {
+        CreateCapsuleAudioSection(
+            isRecording: isRecording,
+            recordedAudioURLs: draft.recordedAudioURLs,
+            activeAudioURL: audioPlayback.activeURL,
+            isAudioPlaying: audioPlayback.isPlaying,
+            onImportAudio: { isImportingVoiceMemo = true },
+            onToggleRecording: toggleRecording,
+            onTogglePlayback: { url in
+                audioPlayback.togglePlayback(for: url)
+            },
+            onDeleteAudio: deleteAudio
+        )
+    }
+
+    private var visualsSection: some View {
+        CreateCapsuleVisualSection(
+            polaroidItems: $polaroidItems,
+            stickerItems: $stickerItems,
+            focusedField: $focusedField,
+            isProcessingPolaroids: isProcessingPolaroids,
+            isProcessingSticker: isProcessingSticker,
+            polaroids: draft.polaroids,
+            stickers: draft.stickers,
+            onUpdatePolaroidCaption: updatePolaroidCaption,
+            onRemovePolaroid: removePolaroid,
+            onRemoveSticker: removeSticker
+        )
+    }
+
+    private var visionBoardSection: some View {
+        CreateCapsuleVisionBoardSection(
+            coverImage: draft.visionBoard.coverPreviewImage,
+            hasVisionBoard: draft.visionBoard.hasContent,
+            onEditVisionBoard: { presentedSheet = .visionBoard },
+            onRemoveVisionBoard: {
+                EpochHaptics.tap()
+                draft.visionBoard = VisionBoardDraft()
+            }
+        )
+    }
+
+    private var saveHint: String {
+        if draft.trimmedTitle.isEmpty {
+            return "Give the capsule a title first."
+        }
+        if locationManager.isRequestingLocation {
+            return "Capturing the burial location..."
+        }
+        if !draft.hasCapturedBurialLocation {
+            return locationManager.errorMessage ?? "Location permission is required to bury the capsule."
+        }
+        if isRecording {
+            return "Stop recording before sealing."
+        }
+        return "Finish the memories above, then seal the box."
+    }
+
+    private func beginSealingSequence() {
+        guard canSave, !isSealingCapsule else { return }
+
+        EpochHaptics.emphasis()
+        withAnimation(.easeInOut(duration: 0.25)) {
+            isSealingCapsule = true
+        }
+
+        Task {
+            try? await Task.sleep(for: .milliseconds(1150))
+            await MainActor.run {
+                saveCapsule()
             }
         }
     }
@@ -184,9 +325,11 @@ struct CreateCapsuleView: View {
         do {
             modelContext.insert(draft.capsule)
             try modelContext.save()
+            EpochHaptics.celebrate()
             dismiss()
         } catch {
             modelContext.rollback()
+            isSealingCapsule = false
             presentedAlert = .saveFailed
         }
     }
@@ -199,16 +342,41 @@ struct CreateCapsuleView: View {
     private func toggleRecording() {
         if isRecording {
             stopRecording()
-            return
-        }
-
-        Task {
-            await startRecording()
+        } else {
+            Task {
+                await startRecording()
+            }
         }
     }
 
     private func refreshBurialLocation() {
         locationManager.requestCurrentLocation()
+    }
+
+    private func updatePolaroidCaption(id: UUID, caption: String) {
+        guard let index = draft.polaroids.firstIndex(where: { $0.id == id }) else { return }
+        draft.polaroids[index].caption = caption
+    }
+
+    private func removePolaroid(at index: Int) {
+        guard draft.polaroids.indices.contains(index), polaroidItems.indices.contains(index) else { return }
+        draft.polaroids.remove(at: index)
+        polaroidItems.remove(at: index)
+    }
+
+    private func removeSticker(at index: Int) {
+        guard draft.stickers.indices.contains(index), stickerItems.indices.contains(index) else { return }
+        draft.stickers.remove(at: index)
+        stickerItems.remove(at: index)
+    }
+
+    private func deleteAudio(_ url: URL) {
+        if audioPlayback.activeURL == url {
+            audioPlayback.stopPlayback()
+        }
+
+        draft.recordedAudioURLs.removeAll { $0 == url }
+        deleteAudioFile(at: url)
     }
 
     private func startRecording() async {
@@ -218,6 +386,7 @@ struct CreateCapsuleView: View {
         }
 
         do {
+            audioPlayback.stopPlayback()
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
             try session.setActive(true)
@@ -235,6 +404,7 @@ struct CreateCapsuleView: View {
             audioRecorder = recorder
             currentRecordingURL = url
             isRecording = true
+            EpochHaptics.emphasis()
         } catch {
             presentedAlert = .microphoneDenied
         }
@@ -248,12 +418,13 @@ struct CreateCapsuleView: View {
         do {
             try AVAudioSession.sharedInstance().setActive(false)
         } catch {
-            // Ignore teardown failures; the recording has already ended.
+            // Ignore teardown failures after recording has already stopped.
         }
 
         if let currentRecordingURL {
             draft.recordedAudioURLs.append(currentRecordingURL)
             self.currentRecordingURL = nil
+            EpochHaptics.tap()
         }
     }
 
@@ -275,6 +446,7 @@ struct CreateCapsuleView: View {
         do {
             let importedURL = try persistImportedAudio(from: selectedURL)
             draft.recordedAudioURLs.append(importedURL)
+            EpochHaptics.tap()
         } catch {
             presentedAlert = .voiceImportFailed
         }
@@ -312,6 +484,11 @@ struct CreateCapsuleView: View {
             .appendingPathExtension(pathExtension)
     }
 
+    private func deleteAudioFile(at url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
     private func requestMicrophonePermission() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
     }
@@ -330,12 +507,16 @@ struct CreateCapsuleView: View {
             return
         }
 
+        let existingCaptions = Dictionary(uniqueKeysWithValues: draft.polaroids.map { ($0.data, $0.caption) })
         var processed: [ProcessedVisualAsset] = []
         for item in items {
             guard polaroidSelectionToken == token else { return }
 
             if let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .polaroid),
-                let asset = ProcessedVisualAsset(data: loadedAsset.data)
+                let asset = ProcessedVisualAsset(
+                    data: loadedAsset.data,
+                    caption: existingCaptions[loadedAsset.data] ?? ""
+                )
             {
                 processed.append(asset)
             }
@@ -346,7 +527,7 @@ struct CreateCapsuleView: View {
     }
 
     @MainActor
-    private func refreshSticker(from item: PhotosPickerItem?, token: UUID) async {
+    private func refreshStickers(from items: [PhotosPickerItem], token: UUID) async {
         isProcessingSticker = true
         defer {
             if stickerSelectionToken == token {
@@ -354,21 +535,76 @@ struct CreateCapsuleView: View {
             }
         }
 
-        guard let item else {
+        guard !items.isEmpty else {
             draft.stickers = []
             return
         }
 
-        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
-            let asset = ProcessedVisualAsset(data: loadedAsset.data),
-            stickerSelectionToken == token
-        else {
-            if stickerSelectionToken == token {
-                draft.stickers = []
+        var processed: [ProcessedVisualAsset] = []
+        for item in items {
+            guard stickerSelectionToken == token else { return }
+
+            if let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
+                let asset = ProcessedVisualAsset(data: loadedAsset.data),
+                stickerSelectionToken == token
+            {
+                processed.append(asset)
             }
-            return
         }
 
-        draft.stickers = [asset]
+        guard stickerSelectionToken == token else { return }
+        draft.stickers = processed
+    }
+}
+
+private struct CapsuleSealingOverlay: View {
+    @State private var animate = false
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .ignoresSafeArea()
+
+            VStack(spacing: 20) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 34, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [EpochPalette.peach, EpochPalette.coral],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 230, height: 170)
+                        .overlay(alignment: .top) {
+                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                .fill(EpochPalette.cream)
+                                .frame(width: 230, height: 54)
+                                .rotation3DEffect(.degrees(animate ? 0 : -104), axis: (x: 1, y: 0, z: 0), anchor: .top)
+                                .offset(y: -6)
+                        }
+                        .shadow(color: EpochPalette.coral.opacity(0.24), radius: 30, y: 18)
+
+                    FloatingConfettiView()
+                }
+
+                Text("Sealing your time capsule...")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
+
+                Text("One last little snap, then it belongs to the future.")
+                    .font(.system(.body, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+            }
+            .padding(28)
+            .background(Color.white.opacity(0.82))
+            .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+            .padding(28)
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.74)) {
+                animate = true
+            }
+        }
     }
 }

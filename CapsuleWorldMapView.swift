@@ -9,7 +9,7 @@ struct CapsuleWorldMapView: View {
     @State private var selectedCapsule: TimeCapsule?
 
     private var buriedCapsules: [TimeCapsule] {
-        capsules.filter { $0.isLocationLocked && $0.hasBurialLocation }
+        capsules.filter(\.hasBurialLocation)
     }
 
     private var buriedCapsuleGroups: [BuriedCapsuleGroup] {
@@ -51,7 +51,7 @@ struct CapsuleWorldMapView: View {
                         "No Buried Capsules Yet",
                         systemImage: "globe.americas",
                         description: Text(
-                            "Turn on digital burying while creating a capsule to drop pins here.")
+                            "Create a capsule with a burial location to drop pins here.")
                     )
                     .padding()
                 }
@@ -60,6 +60,15 @@ struct CapsuleWorldMapView: View {
             .navigationBarTitleDisplayMode(.inline)
             .task(id: buriedCapsuleGroups.map(\.id)) {
                 updateCameraPosition()
+            }
+            .safeAreaInset(edge: .top) {
+                CapsuleMapSummaryCard(
+                    buriedCount: buriedCapsules.count,
+                    locationCount: buriedCapsuleGroups.count,
+                    onRecenter: updateCameraPosition
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
             }
             .safeAreaInset(edge: .bottom) {
                 if let selectedLocationGroup {
@@ -124,12 +133,17 @@ struct CapsuleWorldMapView: View {
 
 private struct BuriedCapsuleGroup: Identifiable {
     struct Key: Hashable {
-        let latitudeBucket: Int
-        let longitudeBucket: Int
+        private static let bucketSizeInMeters: CLLocationDistance = 30
+
+        let xBucket: Int
+        let yBucket: Int
 
         init(coordinate: CLLocationCoordinate2D) {
-            latitudeBucket = Int((coordinate.latitude * 100_000).rounded())
-            longitudeBucket = Int((coordinate.longitude * 100_000).rounded())
+            let mapPoint = MKMapPoint(coordinate)
+            let mapPointsPerBucket = Self.bucketSizeInMeters / MKMetersPerMapPointAtLatitude(coordinate.latitude)
+
+            xBucket = Int((mapPoint.x / mapPointsPerBucket).rounded())
+            yBucket = Int((mapPoint.y / mapPointsPerBucket).rounded())
         }
     }
 
@@ -153,7 +167,7 @@ private struct BuriedCapsuleGroup: Identifiable {
     }
 
     var id: String {
-        "\(key.latitudeBucket):\(key.longitudeBucket)"
+        "\(key.xBucket):\(key.yBucket)"
     }
 
     var primaryCapsule: TimeCapsule {
@@ -257,6 +271,10 @@ private struct CapsuleMapSelectionPanel: View {
         }
         .padding(18)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
+        }
         .shadow(color: .black.opacity(0.08), radius: 20, y: 8)
         .task(id: group.id) {
             await loadLookAroundScene()
@@ -335,17 +353,50 @@ private struct CapsuleMapSelectionPanel: View {
     }
 }
 
+private struct CapsuleMapSummaryCard: View {
+    let buriedCount: Int
+    let locationCount: Int
+    let onRecenter: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Buried Memories")
+                    .font(.caption.weight(.bold))
+                    .tracking(1.2)
+                    .foregroundStyle(EpochPalette.rose)
+
+                Text("\(buriedCount) capsules across \(locationCount) spots")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+
+            Spacer(minLength: 8)
+
+            Button("Recenter", action: onRecenter)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(EpochPalette.ink)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.white.opacity(0.78))
+                .clipShape(Capsule())
+        }
+        .padding(14)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.48), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.06), radius: 14, y: 8)
+    }
+}
+
 private struct CapsuleMapSelectionRow: View {
     let capsule: TimeCapsule
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Image(systemName: capsule.isOpened ? "shippingbox.fill" : "lock.circle.fill")
-                .font(.title3)
-                .foregroundStyle(capsule.isOpened ? .green : .orange)
-                .frame(width: 36, height: 36)
-                .background((capsule.isOpened ? Color.green : Color.orange).opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            CapsuleMapRowThumbnail(capsule: capsule)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(capsule.title)
@@ -367,5 +418,36 @@ private struct CapsuleMapSelectionRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+private struct CapsuleMapRowThumbnail: View {
+    let capsule: TimeCapsule
+
+    var body: some View {
+        Group {
+            if let coverImage = capsule.coverImage {
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [EpochPalette.peach.opacity(0.9), EpochPalette.cream],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+
+                    Image(systemName: capsule.isOpened ? "shippingbox.fill" : "lock.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(capsule.isOpened ? .green : .orange)
+                }
+            }
+        }
+        .frame(width: 42, height: 42)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
