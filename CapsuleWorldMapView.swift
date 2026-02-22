@@ -18,7 +18,8 @@ struct CapsuleWorldMapView: View {
             BuriedCapsuleGroup.Key(coordinate: capsule.coordinate!)
         }
 
-        return groupedCapsules
+        return
+            groupedCapsules
             .compactMap { key, capsulesAtLocation in
                 BuriedCapsuleGroup(key: key, capsules: capsulesAtLocation)
             }
@@ -34,7 +35,8 @@ struct CapsuleWorldMapView: View {
                     ForEach(buriedCapsuleGroups) { group in
                         Annotation(group.pinTitle, coordinate: group.coordinate, anchor: .bottom) {
                             Button {
-                                selectedLocationGroup = selectedLocationGroup?.id == group.id ? nil : group
+                                selectedLocationGroup =
+                                    selectedLocationGroup?.id == group.id ? nil : group
                             } label: {
                                 CapsuleMapPin(
                                     title: group.pinTitle,
@@ -140,7 +142,8 @@ private struct BuriedCapsuleGroup: Identifiable {
 
         init(coordinate: CLLocationCoordinate2D) {
             let mapPoint = MKMapPoint(coordinate)
-            let mapPointsPerBucket = Self.bucketSizeInMeters / MKMetersPerMapPointAtLatitude(coordinate.latitude)
+            let mapPointsPerBucket =
+                Self.bucketSizeInMeters / MKMetersPerMapPointAtLatitude(coordinate.latitude)
 
             xBucket = Int((mapPoint.x / mapPointsPerBucket).rounded())
             yBucket = Int((mapPoint.y / mapPointsPerBucket).rounded())
@@ -231,8 +234,11 @@ private struct CapsuleMapSelectionPanel: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(group.capsules.count == 1 ? group.primaryCapsule.title : "\(group.capsules.count) Capsules Here")
-                        .font(.headline)
+                    Text(
+                        group.capsules.count == 1
+                            ? group.primaryCapsule.title : "\(group.capsules.count) Capsules Here"
+                    )
+                    .font(.headline)
 
                     Text(group.locationSummary)
                         .font(.footnote)
@@ -404,7 +410,8 @@ private struct CapsuleMapSelectionRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(
+            Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

@@ -1,8 +1,8 @@
 import CoreGraphics
 import CoreImage
 import ImageIO
-import UniformTypeIdentifiers
 import UIKit
+import UniformTypeIdentifiers
 import Vision
 
 actor VisualMemoryProcessor {
@@ -13,21 +13,25 @@ actor VisualMemoryProcessor {
     private let stickerMaxPixelSize = 1_024
 
     func makePhotoData(from imageData: Data) -> Data? {
-        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize) else {
+        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize)
+        else {
             return nil
         }
         return jpegData(from: sourceImage, compressionQuality: 0.76)
     }
 
     func makePolaroidData(from imageData: Data) -> Data? {
-        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize) else {
+        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize)
+        else {
             return nil
         }
         return jpegData(from: sourceImage, compressionQuality: 0.78)
     }
 
     func makeStickerData(from imageData: Data) -> Data? {
-        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: stickerMaxPixelSize) else {
+        guard
+            let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: stickerMaxPixelSize)
+        else {
             return nil
         }
 
@@ -58,12 +62,14 @@ actor VisualMemoryProcessor {
 
     private func downsampledCGImage(from data: Data, maxPixelSize: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-        ] as CFDictionary)
+        return CGImageSourceCreateThumbnailAtIndex(
+            source, 0,
+            [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            ] as CFDictionary)
     }
 
     private func jpegData(from image: CGImage, compressionQuality: CGFloat) -> Data? {

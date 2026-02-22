@@ -78,7 +78,10 @@ struct EpochCard<Content: View>: View {
                         RoundedRectangle(cornerRadius: 30, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.12), Color.clear, EpochPalette.peach.opacity(0.08)],
+                                    colors: [
+                                        Color.white.opacity(0.12), Color.clear,
+                                        EpochPalette.peach.opacity(0.08),
+                                    ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -149,12 +152,14 @@ struct EpochPrimaryButtonStyle: ButtonStyle {
                     )
                     .overlay {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(Color.white.opacity(isEnabled ? 0.12 : 0.55), lineWidth: 1)
+                            .strokeBorder(
+                                Color.white.opacity(isEnabled ? 0.12 : 0.55), lineWidth: 1)
                     }
             )
             .shadow(color: isEnabled ? EpochPalette.rose.opacity(0.28) : .clear, radius: 16, y: 12)
             .scaleEffect(configuration.isPressed && isEnabled ? 0.98 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.76), value: configuration.isPressed)
+            .animation(
+                .spring(response: 0.22, dampingFraction: 0.76), value: configuration.isPressed)
     }
 }
 
@@ -168,7 +173,8 @@ struct EpochSecondaryButtonStyle: ButtonStyle {
             .background(Color.white.opacity(configuration.isPressed ? 0.95 : 0.72))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.78), value: configuration.isPressed)
+            .animation(
+                .spring(response: 0.22, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 
@@ -210,19 +216,25 @@ struct PolaroidFrame: View {
                 .frame(height: isFocused ? 260 : 180)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-            Text((caption?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? caption : "A tiny memory worth keeping") ?? "A tiny memory worth keeping")
-                .font(.system(isFocused ? .body : .footnote, design: .serif))
-                .foregroundStyle(EpochPalette.ink)
-                .lineLimit(isFocused ? 4 : 2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 6)
+            Text(
+                (caption?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                    ? caption : "A tiny memory worth keeping") ?? "A tiny memory worth keeping"
+            )
+            .font(.system(isFocused ? .body : .footnote, design: .serif))
+            .foregroundStyle(EpochPalette.ink)
+            .lineLimit(isFocused ? 4 : 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 6)
         }
         .padding(.top, 12)
         .padding(.horizontal, 12)
         .padding(.bottom, 18)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .shadow(color: Color.black.opacity(isFocused ? 0.24 : 0.12), radius: isFocused ? 28 : 16, y: isFocused ? 18 : 12)
+        .shadow(
+            color: Color.black.opacity(isFocused ? 0.24 : 0.12), radius: isFocused ? 28 : 16,
+            y: isFocused ? 18 : 12
+        )
         .rotationEffect(.degrees(isFocused ? 0 : -2.2))
     }
 }
@@ -262,9 +274,17 @@ struct FloatingConfettiView: View {
         ZStack {
             ForEach(0..<14, id: \.self) { index in
                 Circle()
-                    .fill(index.isMultiple(of: 2) ? EpochPalette.rose.opacity(0.8) : EpochPalette.peach.opacity(0.9))
-                    .frame(width: index.isMultiple(of: 3) ? 10 : 6, height: index.isMultiple(of: 3) ? 10 : 6)
-                    .offset(x: animate ? xOffset(for: index) : 0, y: animate ? yOffset(for: index) : 0)
+                    .fill(
+                        index.isMultiple(of: 2)
+                            ? EpochPalette.rose.opacity(0.8) : EpochPalette.peach.opacity(0.9)
+                    )
+                    .frame(
+                        width: index.isMultiple(of: 3) ? 10 : 6,
+                        height: index.isMultiple(of: 3) ? 10 : 6
+                    )
+                    .offset(
+                        x: animate ? xOffset(for: index) : 0, y: animate ? yOffset(for: index) : 0
+                    )
                     .opacity(animate ? 0 : 0.95)
             }
         }
@@ -281,7 +301,9 @@ struct FloatingConfettiView: View {
     }
 
     private func yOffset(for index: Int) -> CGFloat {
-        let values: [CGFloat] = [-84, -122, -134, -152, -144, -110, -128, -86, 18, 26, 32, 24, 18, 40]
+        let values: [CGFloat] = [
+            -84, -122, -134, -152, -144, -110, -128, -86, 18, 26, 32, 24, 18, 40,
+        ]
         return values[index]
     }
 }
@@ -302,7 +324,10 @@ struct CardboardBoxSurface: View {
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .strokeBorder(Color(red: 154.0 / 255.0, green: 106.0 / 255.0, blue: 66.0 / 255.0, opacity: 0.24), lineWidth: 1.2)
+                    .strokeBorder(
+                        Color(
+                            red: 154.0 / 255.0, green: 106.0 / 255.0, blue: 66.0 / 255.0,
+                            opacity: 0.24), lineWidth: 1.2)
             }
             .overlay {
                 VStack(spacing: 0) {
