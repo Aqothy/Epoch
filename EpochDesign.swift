@@ -128,22 +128,32 @@ struct EpochPill: View {
 }
 
 struct EpochPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.headline, design: .rounded).weight(.bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(isEnabled ? .white : EpochPalette.cocoa.opacity(0.88))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(
-                LinearGradient(
-                    colors: [EpochPalette.rose, EpochPalette.coral],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: isEnabled
+                                ? [EpochPalette.rose, EpochPalette.coral]
+                                : [Color.white.opacity(0.92), EpochPalette.peach.opacity(0.6)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Color.white.opacity(isEnabled ? 0.12 : 0.55), lineWidth: 1)
+                    }
             )
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: EpochPalette.rose.opacity(0.28), radius: 16, y: 12)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .shadow(color: isEnabled ? EpochPalette.rose.opacity(0.28) : .clear, radius: 16, y: 12)
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.98 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.76), value: configuration.isPressed)
     }
 }

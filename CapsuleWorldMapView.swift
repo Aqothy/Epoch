@@ -65,8 +65,7 @@ struct CapsuleWorldMapView: View {
             .safeAreaInset(edge: .top) {
                 CapsuleMapSummaryCard(
                     buriedCount: buriedCapsules.count,
-                    locationCount: buriedCapsuleGroups.count,
-                    onRecenter: updateCameraPosition
+                    locationCount: buriedCapsuleGroups.count
                 )
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -357,30 +356,17 @@ private struct CapsuleMapSelectionPanel: View {
 private struct CapsuleMapSummaryCard: View {
     let buriedCount: Int
     let locationCount: Int
-    let onRecenter: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Buried Memories")
-                    .font(.caption.weight(.bold))
-                    .tracking(1.2)
-                    .foregroundStyle(EpochPalette.rose)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Buried Memories")
+                .font(.caption.weight(.bold))
+                .tracking(1.2)
+                .foregroundStyle(EpochPalette.rose)
 
-                Text("\(buriedCount) capsules across \(locationCount) spots")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-            }
-
-            Spacer(minLength: 8)
-
-            Button("Recenter", action: onRecenter)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(EpochPalette.ink)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Color.white.opacity(0.78))
-                .clipShape(Capsule())
+            Text("\(buriedCount) capsules across \(locationCount) spots")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
         }
         .padding(14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
