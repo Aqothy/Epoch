@@ -9,14 +9,27 @@ actor VisualMemoryProcessor {
     static let shared = VisualMemoryProcessor()
 
     private let context = CIContext()
+    private let photoMaxPixelSize = 1_600
+    private let stickerMaxPixelSize = 1_024
+
+    func makePhotoData(from imageData: Data) -> Data? {
+        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize) else {
+            return nil
+        }
+        return jpegData(from: sourceImage, compressionQuality: 0.76)
+    }
 
     func makePolaroidData(from imageData: Data) -> Data? {
-        guard let sourceImage = normalizedCGImage(from: imageData) else { return nil }
-        return jpegData(from: sourceImage, compressionQuality: 0.82)
+        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize) else {
+            return nil
+        }
+        return jpegData(from: sourceImage, compressionQuality: 0.78)
     }
 
     func makeStickerData(from imageData: Data) -> Data? {
-        guard let sourceImage = normalizedCGImage(from: imageData) else { return nil }
+        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: stickerMaxPixelSize) else {
+            return nil
+        }
 
         let request = VNGenerateForegroundInstanceMaskRequest()
         let handler = VNImageRequestHandler(cgImage: sourceImage)
@@ -43,19 +56,14 @@ actor VisualMemoryProcessor {
         }
     }
 
-    private func normalizedCGImage(from data: Data) -> CGImage? {
-        guard let image = UIImage(data: data) else { return nil }
-        if image.imageOrientation == .up, let cgImage = image.cgImage {
-            return cgImage
-        }
-
-        let format = UIGraphicsImageRendererFormat.default()
-        format.scale = 1
-        let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
-        let normalizedImage = renderer.image { _ in
-            image.draw(in: CGRect(origin: .zero, size: image.size))
-        }
-        return normalizedImage.cgImage
+    private func downsampledCGImage(from data: Data, maxPixelSize: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ] as CFDictionary)
     }
 
     private func jpegData(from image: CGImage, compressionQuality: CGFloat) -> Data? {

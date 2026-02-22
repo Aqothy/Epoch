@@ -56,7 +56,7 @@ private struct CapsuleLibraryView: View {
                     .ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 18) {
+                    LazyVStack(spacing: 18) {
                         CapsuleLibraryHero(onCreateCapsule: onCreateCapsule)
 
                         if capsules.isEmpty {

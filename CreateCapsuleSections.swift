@@ -428,6 +428,14 @@ struct CreateCapsuleVisualSection: View {
     let onRemovePolaroid: (Int) -> Void
     let onRemoveSticker: (Int) -> Void
 
+    private var polaroidColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 190, maximum: 220), spacing: 18, alignment: .top)]
+    }
+
+    private var stickerColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 108, maximum: 140), spacing: 14, alignment: .top)]
+    }
+
     var body: some View {
         EpochCard {
             VStack(alignment: .leading, spacing: 18) {
@@ -456,40 +464,38 @@ struct CreateCapsuleVisualSection: View {
                 }
 
                 if !polaroids.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 18) {
-                            ForEach(Array(polaroids.enumerated()), id: \.element.id) { index, polaroid in
-                                VStack(alignment: .leading, spacing: 12) {
-                                    PolaroidFrame(image: polaroid.previewImage, caption: polaroid.caption)
-                                        .frame(width: 188)
+                    LazyVGrid(columns: polaroidColumns, alignment: .leading, spacing: 18) {
+                        ForEach(Array(polaroids.enumerated()), id: \.element.id) { index, polaroid in
+                            VStack(alignment: .leading, spacing: 12) {
+                                PolaroidFrame(image: polaroid.previewImage, caption: polaroid.caption)
+                                    .frame(width: 188)
 
-                                    TextField(
-                                        "Caption this memory...",
-                                        text: Binding(
-                                            get: { polaroid.caption },
-                                            set: { onUpdatePolaroidCaption(polaroid.id, $0) }
-                                        ),
-                                        axis: .vertical
-                                    )
-                                    .font(.system(.body, design: .serif))
-                                    .padding(12)
-                                    .background(Color.white.opacity(0.85))
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    .focused($focusedField, equals: .polaroidCaption(polaroid.id))
+                                TextField(
+                                    "Caption this memory...",
+                                    text: Binding(
+                                        get: { polaroid.caption },
+                                        set: { onUpdatePolaroidCaption(polaroid.id, $0) }
+                                    ),
+                                    axis: .vertical
+                                )
+                                .font(.system(.body, design: .serif))
+                                .padding(12)
+                                .background(Color.white.opacity(0.85))
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .focused($focusedField, equals: .polaroidCaption(polaroid.id))
 
-                                    Button("Remove") {
-                                        EpochHaptics.tap()
-                                        onRemovePolaroid(index)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(EpochPalette.rose)
+                                Button("Remove") {
+                                    EpochHaptics.tap()
+                                    onRemovePolaroid(index)
                                 }
-                                .frame(width: 190)
+                                .buttonStyle(.plain)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(EpochPalette.rose)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .padding(.vertical, 6)
                     }
+                    .padding(.vertical, 6)
                 }
 
                 if !stickers.isEmpty {
@@ -498,31 +504,29 @@ struct CreateCapsuleVisualSection: View {
                             .font(.system(.headline, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
 
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) {
-                                ForEach(Array(stickers.enumerated()), id: \.element.id) { index, sticker in
-                                    VStack(spacing: 10) {
-                                        Image(uiImage: sticker.previewImage)
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 88, height: 88)
-                                            .padding(10)
-                                            .background(Color.white.opacity(0.86))
-                                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                            .shadow(color: EpochPalette.coral.opacity(0.14), radius: 16, y: 10)
+                        LazyVGrid(columns: stickerColumns, alignment: .leading, spacing: 14) {
+                            ForEach(Array(stickers.enumerated()), id: \.element.id) { index, sticker in
+                                VStack(spacing: 10) {
+                                    Image(uiImage: sticker.previewImage)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 88, height: 88)
+                                        .padding(10)
+                                        .background(Color.white.opacity(0.86))
+                                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                        .shadow(color: EpochPalette.coral.opacity(0.14), radius: 16, y: 10)
 
-                                        Button("Remove") {
-                                            EpochHaptics.tap()
-                                            onRemoveSticker(index)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(EpochPalette.rose)
+                                    Button("Remove") {
+                                        EpochHaptics.tap()
+                                        onRemoveSticker(index)
                                     }
+                                    .buttonStyle(.plain)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(EpochPalette.rose)
                                 }
                             }
-                            .padding(.vertical, 6)
                         }
+                        .padding(.vertical, 6)
                     }
                 }
             }

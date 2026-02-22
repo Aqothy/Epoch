@@ -1,5 +1,6 @@
 import MapKit
 import SwiftUI
+import UIKit
 
 struct CapsuleWorldMapView: View {
     let capsules: [TimeCapsule]
@@ -424,9 +425,16 @@ private struct CapsuleMapSelectionRow: View {
 private struct CapsuleMapRowThumbnail: View {
     let capsule: TimeCapsule
 
+    @State private var coverImage: UIImage?
+
+    init(capsule: TimeCapsule) {
+        self.capsule = capsule
+        _coverImage = State(initialValue: capsule.coverImageData.flatMap(UIImage.init(data:)))
+    }
+
     var body: some View {
         Group {
-            if let coverImage = capsule.coverImage {
+            if let coverImage {
                 Image(uiImage: coverImage)
                     .resizable()
                     .scaledToFill()
@@ -449,5 +457,8 @@ private struct CapsuleMapRowThumbnail: View {
         }
         .frame(width: 42, height: 42)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onChange(of: capsule.coverImageData) { _, newValue in
+            coverImage = newValue.flatMap(UIImage.init(data:))
+        }
     }
 }

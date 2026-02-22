@@ -884,7 +884,7 @@ private struct VisionBoardDrawingCanvas: UIViewRepresentable {
 }
 
 private enum VisionBoardRenderer {
-    static let outputSize = CGSize(width: 1024, height: 768)
+    static let outputSize = CGSize(width: 768, height: 576)
 
     static func makeCoverData(from board: VisionBoardDraft) -> Data? {
         guard board.hasContent else { return nil }
@@ -919,7 +919,7 @@ private enum VisionBoardRenderer {
             context.cgContext.restoreGState()
         }
 
-        return image.jpegData(compressionQuality: 0.82)
+        return image.jpegData(compressionQuality: 0.74)
     }
 
     private static func normalizedCanvasSize(from size: CGSize) -> CGSize {

@@ -182,14 +182,14 @@ struct CreateCapsuleView: View {
         Group {
             if isWide {
                 HStack(alignment: .top, spacing: 20) {
-                    VStack(spacing: 20) {
+                    LazyVStack(spacing: 20) {
                         heroSection
                         notesSection
                         visualsSection
                     }
                     .frame(maxWidth: 520)
 
-                    VStack(spacing: 20) {
+                    LazyVStack(spacing: 20) {
                         eventSection
                         locationSection
                         audioSection
@@ -198,7 +198,7 @@ struct CreateCapsuleView: View {
                     .frame(maxWidth: 420)
                 }
             } else {
-                VStack(spacing: 20) {
+                LazyVStack(spacing: 20) {
                     heroSection
                     notesSection
                     eventSection
@@ -313,11 +313,9 @@ struct CreateCapsuleView: View {
             isSealingCapsule = true
         }
 
-        Task {
+        Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1150))
-            await MainActor.run {
-                saveCapsule()
-            }
+            saveCapsule()
         }
     }
 
@@ -379,6 +377,7 @@ struct CreateCapsuleView: View {
         deleteAudioFile(at: url)
     }
 
+    @MainActor
     private func startRecording() async {
         guard await requestMicrophonePermission() else {
             presentedAlert = .microphoneDenied

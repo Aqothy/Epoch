@@ -1,6 +1,5 @@
 import PhotosUI
 import SwiftUI
-import UIKit
 
 enum VisualAssetLoadStyle {
     case original
@@ -21,7 +20,7 @@ enum VisualAssetLoader {
         let processedData: Data?
         switch style {
         case .original:
-            processedData = sourceData
+            processedData = await VisualMemoryProcessor.shared.makePhotoData(from: sourceData)
         case .polaroid:
             processedData = await VisualMemoryProcessor.shared.makePolaroidData(from: sourceData)
         case .sticker:

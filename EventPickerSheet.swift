@@ -11,8 +11,7 @@ struct EventPickerSheet: View {
 
     let onSelect: (CapsuleEventSelection) -> Void
 
-    private let eventStore = EKEventStore()
-
+    @State private var eventStore = EKEventStore()
     @State private var events: [EKEvent] = []
     @State private var statusMessage: String?
     @State private var isLoading = true
@@ -26,7 +25,7 @@ struct EventPickerSheet: View {
                     Text(statusMessage)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(events, id: \.eventIdentifier) { event in
+                    ForEach(events, id: \.calendarItemIdentifier) { event in
                         Button {
                             select(event)
                         } label: {

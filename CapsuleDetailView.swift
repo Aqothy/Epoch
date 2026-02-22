@@ -17,20 +17,18 @@ struct CapsuleDetailView: View {
 
     private let stickerImages: [UIImage]
     private let coverImage: UIImage?
+    private let polaroidMemories: [CapsulePolaroidMemory]
 
     init(capsule: TimeCapsule) {
         self.capsule = capsule
         _isRevealed = State(initialValue: capsule.isOpened)
         stickerImages = capsule.stickerData.compactMap(UIImage.init(data:))
         coverImage = capsule.coverImageData.flatMap(UIImage.init(data:))
+        polaroidMemories = capsule.polaroidMemories
     }
 
     private var isDateUnlocked: Bool {
         capsule.unlockDate <= Date()
-    }
-
-    private var polaroidMemories: [CapsulePolaroidMemory] {
-        capsule.polaroidMemories
     }
 
     var body: some View {
@@ -244,13 +242,11 @@ struct CapsuleDetailView: View {
             isOpeningSequence = true
         }
 
-        Task {
+        Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1450))
-            await MainActor.run {
-                isOpeningSequence = false
-                if !previewOnly {
-                    revealCapsule()
-                }
+            isOpeningSequence = false
+            if !previewOnly {
+                revealCapsule()
             }
         }
     }
