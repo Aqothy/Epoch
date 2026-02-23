@@ -109,8 +109,8 @@ private struct VisionBoardTextEditorState: Identifiable {
     var color: UIColor
 }
 
-private extension VisionBoardLayer.Content {
-    var isTextLayer: Bool {
+extension VisionBoardLayer.Content {
+    fileprivate var isTextLayer: Bool {
         if case .text = self {
             return true
         }
@@ -217,7 +217,8 @@ struct VisionBoardEditorView: View {
                 EpochSectionHeader(
                     eyebrow: "Vision Board",
                     title: "Build the front of the shoebox",
-                    detail: "Layer photos, stickers, words, and sketch marks until the cover looks like a keepsake, not a default editor."
+                    detail:
+                        "Layer photos, stickers, words, and sketch marks until the cover looks like a keepsake, not a default editor."
                 )
 
                 VisionBoardCanvas(
@@ -237,9 +238,11 @@ struct VisionBoardEditorView: View {
                     .font(.system(.headline, design: .rounded))
                     .foregroundStyle(EpochPalette.ink)
 
-                Text("Base photo is optional. Drag, pinch, and rotate text, photos, and stickers. Turn on Draw to sketch directly with your finger.")
-                    .font(.system(.footnote, design: .rounded))
-                    .foregroundStyle(EpochPalette.cocoa)
+                Text(
+                    "Base photo is optional. Drag, pinch, and rotate text, photos, and stickers. Turn on Draw to sketch directly with your finger."
+                )
+                .font(.system(.footnote, design: .rounded))
+                .foregroundStyle(EpochPalette.cocoa)
 
                 if isLoadingBasePhoto || isLoadingPhotos || isLoadingSticker {
                     Text(progressLabel)
@@ -280,7 +283,8 @@ struct VisionBoardEditorView: View {
             basePhotoItem = nil
         }
 
-        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .original) else {
+        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .original)
+        else {
             board.baseAsset = nil
             return
         }
@@ -483,7 +487,8 @@ private struct VisionBoardLayerView: View {
             .overlay {
                 if isSelected && isInteractionEnabled {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(EpochPalette.rose, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                        .strokeBorder(
+                            EpochPalette.rose, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                 }
             }
             .rotationEffect(layer.transform.rotation)
@@ -508,17 +513,22 @@ private struct VisionBoardLayerView: View {
     private var content: some View {
         switch layer.content {
         case .image(let imageContent):
-            let width = max(canvasSize.width * layer.transform.widthRatio * layer.transform.scale, 64)
+            let width = max(
+                canvasSize.width * layer.transform.widthRatio * layer.transform.scale, 64)
             let height = width / max(imageContent.aspectRatio, 0.2)
 
             Image(uiImage: imageContent.asset.previewImage)
                 .resizable()
                 .scaledToFit()
                 .frame(width: width, height: height)
-                .shadow(color: .black.opacity(imageContent.kind == .sticker ? 0.14 : 0.08), radius: 12, y: 8)
+                .shadow(
+                    color: .black.opacity(imageContent.kind == .sticker ? 0.14 : 0.08), radius: 12,
+                    y: 8)
         case .text(let textContent):
-            let fontSize = max(canvasSize.width * textContent.fontSizeRatio * layer.transform.scale, 18)
-            let maxWidth = max(canvasSize.width * layer.transform.widthRatio * layer.transform.scale, 120)
+            let fontSize = max(
+                canvasSize.width * textContent.fontSizeRatio * layer.transform.scale, 18)
+            let maxWidth = max(
+                canvasSize.width * layer.transform.widthRatio * layer.transform.scale, 120)
 
             Text(textContent.text)
                 .font(.system(size: fontSize, weight: .black, design: .rounded))
@@ -641,7 +651,9 @@ private struct VisionBoardControlPanel: View {
                             )
                         }
 
-                        PhotosPicker(selection: $overlayPhotoItems, maxSelectionCount: 6, matching: .images) {
+                        PhotosPicker(
+                            selection: $overlayPhotoItems, maxSelectionCount: 6, matching: .images
+                        ) {
                             VisualPickerLabel(
                                 title: "Add Image",
                                 systemImage: "photo.on.rectangle.angled",
@@ -692,7 +704,8 @@ private struct VisionBoardControlPanel: View {
                                     .overlay {
                                         Circle()
                                             .strokeBorder(
-                                                drawingColor == color ? EpochPalette.rose : Color.clear,
+                                                drawingColor == color
+                                                    ? EpochPalette.rose : Color.clear,
                                                 lineWidth: 3
                                             )
                                     }
@@ -929,12 +942,15 @@ private enum VisionBoardRenderer {
 
     private static func drawBackground(in context: CGContext, size: CGSize) {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let colors = [
-            UIColor(red: 0.98, green: 0.95, blue: 0.90, alpha: 1).cgColor,
-            UIColor(red: 0.96, green: 0.91, blue: 0.84, alpha: 1).cgColor,
-        ] as CFArray
+        let colors =
+            [
+                UIColor(red: 0.98, green: 0.95, blue: 0.90, alpha: 1).cgColor,
+                UIColor(red: 0.96, green: 0.91, blue: 0.84, alpha: 1).cgColor,
+            ] as CFArray
         let locations: [CGFloat] = [0, 1]
-        guard let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: locations) else {
+        guard
+            let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: locations)
+        else {
             context.setFillColor(UIColor.systemBackground.cgColor)
             context.fill(CGRect(origin: .zero, size: size))
             return
@@ -969,9 +985,13 @@ private enum VisionBoardRenderer {
     private static func draw(layer: VisionBoardLayer, in context: CGContext, canvasSize: CGSize) {
         switch layer.content {
         case .image(let imageContent):
-            draw(imageContent: imageContent, transform: layer.transform, in: context, canvasSize: canvasSize)
+            draw(
+                imageContent: imageContent, transform: layer.transform, in: context,
+                canvasSize: canvasSize)
         case .text(let textContent):
-            draw(textContent: textContent, transform: layer.transform, in: context, canvasSize: canvasSize)
+            draw(
+                textContent: textContent, transform: layer.transform, in: context,
+                canvasSize: canvasSize)
         }
     }
 
@@ -994,7 +1014,9 @@ private enum VisionBoardRenderer {
         context.rotate(by: transform.rotation.radians)
 
         if imageContent.kind == .sticker {
-            context.setShadow(offset: CGSize(width: 0, height: 14), blur: 18, color: UIColor.black.withAlphaComponent(0.16).cgColor)
+            context.setShadow(
+                offset: CGSize(width: 0, height: 14), blur: 18,
+                color: UIColor.black.withAlphaComponent(0.16).cgColor)
         }
 
         imageContent.asset.previewImage.draw(in: rect)
@@ -1040,7 +1062,9 @@ private enum VisionBoardRenderer {
         context.saveGState()
         context.translateBy(x: center.x, y: center.y)
         context.rotate(by: transform.rotation.radians)
-        context.setShadow(offset: CGSize(width: 0, height: 4), blur: 8, color: UIColor.black.withAlphaComponent(0.18).cgColor)
+        context.setShadow(
+            offset: CGSize(width: 0, height: 4), blur: 8,
+            color: UIColor.black.withAlphaComponent(0.18).cgColor)
 
         attributedText.draw(
             with: textRect,
@@ -1051,8 +1075,8 @@ private enum VisionBoardRenderer {
     }
 }
 
-private extension VisionBoardTextEditorState.Mode {
-    var isEditing: Bool {
+extension VisionBoardTextEditorState.Mode {
+    fileprivate var isEditing: Bool {
         if case .edit = self {
             return true
         }

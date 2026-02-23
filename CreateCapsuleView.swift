@@ -2,8 +2,8 @@ import AVFoundation
 import PhotosUI
 import SwiftData
 import SwiftUI
-import UniformTypeIdentifiers
 import UIKit
+import UniformTypeIdentifiers
 
 struct CreateCapsuleView: View {
     private enum CreateCapsuleSheet: String, Identifiable {
@@ -112,7 +112,8 @@ struct CreateCapsuleView: View {
                 case .microphoneDenied:
                     Alert(
                         title: Text("Microphone Access Needed"),
-                        message: Text("Enable microphone access in Settings to record a voice memo."),
+                        message: Text(
+                            "Enable microphone access in Settings to record a voice memo."),
                         dismissButton: .cancel(Text("OK"))
                     )
                 case .voiceImportFailed:
@@ -297,7 +298,8 @@ struct CreateCapsuleView: View {
             return "Capturing the burial location..."
         }
         if !draft.hasCapturedBurialLocation {
-            return locationManager.errorMessage ?? "Location permission is required to bury the capsule."
+            return locationManager.errorMessage
+                ?? "Location permission is required to bury the capsule."
         }
         if isRecording {
             return "Stop recording before sealing."
@@ -357,13 +359,17 @@ struct CreateCapsuleView: View {
     }
 
     private func removePolaroid(at index: Int) {
-        guard draft.polaroids.indices.contains(index), polaroidItems.indices.contains(index) else { return }
+        guard draft.polaroids.indices.contains(index), polaroidItems.indices.contains(index) else {
+            return
+        }
         draft.polaroids.remove(at: index)
         polaroidItems.remove(at: index)
     }
 
     private func removeSticker(at index: Int) {
-        guard draft.stickers.indices.contains(index), stickerItems.indices.contains(index) else { return }
+        guard draft.stickers.indices.contains(index), stickerItems.indices.contains(index) else {
+            return
+        }
         draft.stickers.remove(at: index)
         stickerItems.remove(at: index)
     }
@@ -429,7 +435,8 @@ struct CreateCapsuleView: View {
 
     private func audioRecordingURL() -> URL {
         persistentAudioURL(
-            for: "voice-memo-\(Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)))",
+            for:
+                "voice-memo-\(Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)))",
             pathExtension: "m4a"
         )
     }
@@ -472,9 +479,11 @@ struct CreateCapsuleView: View {
     }
 
     private func persistentAudioURL(for baseName: String, pathExtension: String) -> URL {
-        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        let directory =
+            FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        let sanitizedBaseName = baseName
+        let sanitizedBaseName =
+            baseName
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ":", with: "-")
             .replacingOccurrences(of: "/", with: "-")
@@ -506,7 +515,8 @@ struct CreateCapsuleView: View {
             return
         }
 
-        let existingCaptions = Dictionary(uniqueKeysWithValues: draft.polaroids.map { ($0.data, $0.caption) })
+        let existingCaptions = Dictionary(
+            uniqueKeysWithValues: draft.polaroids.map { ($0.data, $0.caption) })
         var processed: [ProcessedVisualAsset] = []
         for item in items {
             guard polaroidSelectionToken == token else { return }
@@ -579,7 +589,10 @@ private struct CapsuleSealingOverlay: View {
                             RoundedRectangle(cornerRadius: 26, style: .continuous)
                                 .fill(EpochPalette.cream)
                                 .frame(width: 230, height: 54)
-                                .rotation3DEffect(.degrees(animate ? 0 : -104), axis: (x: 1, y: 0, z: 0), anchor: .top)
+                                .rotation3DEffect(
+                                    .degrees(animate ? 0 : -104), axis: (x: 1, y: 0, z: 0),
+                                    anchor: .top
+                                )
                                 .offset(y: -6)
                         }
                         .shadow(color: EpochPalette.coral.opacity(0.24), radius: 30, y: 18)

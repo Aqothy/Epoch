@@ -121,9 +121,11 @@ private struct CapsuleLibraryHero: View {
                     .shadow(color: EpochPalette.coral.opacity(0.22), radius: 20, y: 14)
                 }
 
-                Text("Seal notes, polaroids, voice memos, stickers, and a place in the world into something that feels worth opening.")
-                    .font(.system(.body, design: .rounded))
-                    .foregroundStyle(EpochPalette.cocoa)
+                Text(
+                    "Seal notes, polaroids, voice memos, stickers, and a place in the world into something that feels worth opening."
+                )
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(EpochPalette.cocoa)
 
                 Button("Create a capsule", action: onCreateCapsule)
                     .buttonStyle(EpochPrimaryButtonStyle())
@@ -142,9 +144,11 @@ private struct CapsuleEmptyState: View {
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .foregroundStyle(EpochPalette.ink)
 
-                Text("Start with one capsule. Give it a title, bury it where you stand, and make the opening feel like a reward.")
-                    .font(.system(.body, design: .rounded))
-                    .foregroundStyle(EpochPalette.cocoa)
+                Text(
+                    "Start with one capsule. Give it a title, bury it where you stand, and make the opening feel like a reward."
+                )
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(EpochPalette.cocoa)
 
                 Button("Start the first one", action: onCreateCapsule)
                     .buttonStyle(EpochSecondaryButtonStyle())
@@ -189,9 +193,11 @@ private struct CapsuleRow: View {
                                 .font(.system(.headline, design: .rounded).weight(.bold))
                                 .foregroundStyle(EpochPalette.ink)
 
-                            Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
-                                .font(.system(.subheadline, design: .rounded))
-                                .foregroundStyle(EpochPalette.cocoa)
+                            Text(
+                                "Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))"
+                            )
+                            .font(.system(.subheadline, design: .rounded))
+                            .foregroundStyle(EpochPalette.cocoa)
                         }
 
                         Spacer(minLength: 10)
@@ -225,8 +231,10 @@ private struct CapsuleRow: View {
                     }
 
                     HStack(spacing: 8) {
-                        EpochPill(title: "\(capsule.textNotes.count) notes", systemImage: "note.text")
-                        EpochPill(title: "\(capsule.polaroidData.count) polaroids", systemImage: "photo")
+                        EpochPill(
+                            title: "\(capsule.textNotes.count) notes", systemImage: "note.text")
+                        EpochPill(
+                            title: "\(capsule.polaroidData.count) polaroids", systemImage: "photo")
                     }
                 }
             }
@@ -252,7 +260,10 @@ private struct CapsuleRowCoverThumbnail: View {
                         .scaledToFill()
                 } else {
                     LinearGradient(
-                        colors: [EpochPalette.peach, EpochPalette.cream, EpochPalette.coral.opacity(0.85)],
+                        colors: [
+                            EpochPalette.peach, EpochPalette.cream,
+                            EpochPalette.coral.opacity(0.85),
+                        ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )

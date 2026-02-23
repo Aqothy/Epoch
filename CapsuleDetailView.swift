@@ -99,15 +99,19 @@ struct CapsuleDetailView: View {
                             EpochSectionHeader(
                                 eyebrow: "Voice",
                                 title: "Hear the version of you that buried this",
-                                detail: "Playback stays intentional. Nothing auto-plays over the reveal."
+                                detail:
+                                    "Playback stays intentional. Nothing auto-plays over the reveal."
                             )
 
-                            ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) { index, url in
+                            ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) {
+                                index, url in
                                 VoiceMemoRow(
                                     index: index,
                                     url: url,
-                                    isPlaying: audioPlayback.activeURL == url && audioPlayback.isPlaying,
-                                    isPaused: audioPlayback.activeURL == url && audioPlayback.isPaused,
+                                    isPlaying: audioPlayback.activeURL == url
+                                        && audioPlayback.isPlaying,
+                                    isPaused: audioPlayback.activeURL == url
+                                        && audioPlayback.isPaused,
                                     onTogglePlayback: {
                                         EpochHaptics.tap()
                                         audioPlayback.togglePlayback(for: url)
@@ -131,8 +135,12 @@ struct CapsuleDetailView: View {
                                 detail: "Square paper notes feel more tactile than a plain list."
                             )
 
-                            ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) { index, note in
-                                StickyNoteCard(tint: index.isMultiple(of: 2) ? EpochPalette.cream : EpochPalette.peach.opacity(0.8)) {
+                            ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) {
+                                index, note in
+                                StickyNoteCard(
+                                    tint: index.isMultiple(of: 2)
+                                        ? EpochPalette.cream : EpochPalette.peach.opacity(0.8)
+                                ) {
                                     VStack(alignment: .leading, spacing: 8) {
                                         Text("Note \(index + 1)")
                                             .font(.system(.headline, design: .serif))
@@ -170,14 +178,20 @@ struct CapsuleDetailView: View {
                                     ForEach(polaroidMemories) { memory in
                                         Button {
                                             EpochHaptics.emphasis()
-                                            withAnimation(.spring(response: 0.44, dampingFraction: 0.84)) {
+                                            withAnimation(
+                                                .spring(response: 0.44, dampingFraction: 0.84)
+                                            ) {
                                                 selectedPolaroid = memory
                                             }
                                         } label: {
-                                            PolaroidFrame(image: memory.image, caption: memory.caption)
-                                                .frame(width: 220)
-                                                .matchedGeometryEffect(id: memory.id, in: polaroidNamespace)
-                                                .opacity(selectedPolaroid?.id == memory.id ? 0 : 1)
+                                            PolaroidFrame(
+                                                image: memory.image, caption: memory.caption
+                                            )
+                                            .frame(width: 220)
+                                            .matchedGeometryEffect(
+                                                id: memory.id, in: polaroidNamespace
+                                            )
+                                            .opacity(selectedPolaroid?.id == memory.id ? 0 : 1)
                                         }
                                         .buttonStyle(.plain)
                                     }
@@ -195,21 +209,29 @@ struct CapsuleDetailView: View {
                             EpochSectionHeader(
                                 eyebrow: "Stickers",
                                 title: "The little decorations you packed in",
-                                detail: "Stickers live in their own section instead of mixing into the polaroids."
+                                detail:
+                                    "Stickers live in their own section instead of mixing into the polaroids."
                             )
 
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 14) {
-                                    ForEach(Array(stickerImages.enumerated()), id: \.offset) { index, image in
+                                    ForEach(Array(stickerImages.enumerated()), id: \.offset) {
+                                        index, image in
                                         Image(uiImage: image)
                                             .resizable()
                                             .scaledToFit()
                                             .frame(width: 96, height: 96)
                                             .padding(10)
                                             .background(Color.white.opacity(0.84))
-                                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                                            .rotationEffect(index.isMultiple(of: 2) ? .degrees(-6) : .degrees(6))
-                                            .shadow(color: Color.black.opacity(0.08), radius: 12, y: 8)
+                                            .clipShape(
+                                                RoundedRectangle(
+                                                    cornerRadius: 22, style: .continuous)
+                                            )
+                                            .rotationEffect(
+                                                index.isMultiple(of: 2) ? .degrees(-6) : .degrees(6)
+                                            )
+                                            .shadow(
+                                                color: Color.black.opacity(0.08), radius: 12, y: 8)
                                     }
                                 }
                                 .padding(.vertical, 8)
@@ -299,7 +321,10 @@ private struct CapsuleSuspenseHero: View {
                             }
                     }
                 }
-                .shadow(color: EpochPalette.rose.opacity(pulse ? 0.24 : 0.08), radius: pulse ? 38 : 18, y: 18)
+                .shadow(
+                    color: EpochPalette.rose.opacity(pulse ? 0.24 : 0.08), radius: pulse ? 38 : 18,
+                    y: 18
+                )
                 .scaleEffect(pulse ? 1.015 : 0.985)
                 .offset(y: float ? -6 : 4)
             }
@@ -307,7 +332,9 @@ private struct CapsuleSuspenseHero: View {
 
             VStack(spacing: 12) {
                 EpochPill(
-                    title: isDateUnlocked ? "Ready to open" : "Locked until \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))",
+                    title: isDateUnlocked
+                        ? "Ready to open"
+                        : "Locked until \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))",
                     systemImage: isDateUnlocked ? "sparkles" : "lock.fill"
                 )
 
@@ -417,12 +444,15 @@ private struct CapsuleOpeningSequenceView: View {
 
                     CardboardBoxSurface()
                         .frame(width: 250, height: 180)
-                        .shadow(color: EpochPalette.rose.opacity(glow ? 0.34 : 0.16), radius: 36, y: 18)
+                        .shadow(
+                            color: EpochPalette.rose.opacity(glow ? 0.34 : 0.16), radius: 36, y: 18)
 
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(Color(red: 233.0 / 255.0, green: 195.0 / 255.0, blue: 155.0 / 255.0))
                         .frame(width: 250, height: 54)
-                        .rotation3DEffect(.degrees(lidOpen ? -108 : 0), axis: (x: 1, y: 0, z: 0), anchor: .top)
+                        .rotation3DEffect(
+                            .degrees(lidOpen ? -108 : 0), axis: (x: 1, y: 0, z: 0), anchor: .top
+                        )
                         .offset(y: -54)
                 }
                 .frame(height: 240)
@@ -458,9 +488,18 @@ private struct SuspenseParticlesView: View {
         ZStack {
             ForEach(0..<18, id: \.self) { index in
                 Circle()
-                    .fill(index.isMultiple(of: 2) ? Color.white.opacity(0.72) : EpochPalette.peach.opacity(0.88))
-                    .frame(width: index.isMultiple(of: 3) ? 8 : 5, height: index.isMultiple(of: 3) ? 8 : 5)
-                    .offset(x: xOffset(for: index), y: animate ? yOffset(for: index) : yOffset(for: index) + 24)
+                    .fill(
+                        index.isMultiple(of: 2)
+                            ? Color.white.opacity(0.72) : EpochPalette.peach.opacity(0.88)
+                    )
+                    .frame(
+                        width: index.isMultiple(of: 3) ? 8 : 5,
+                        height: index.isMultiple(of: 3) ? 8 : 5
+                    )
+                    .offset(
+                        x: xOffset(for: index),
+                        y: animate ? yOffset(for: index) : yOffset(for: index) + 24
+                    )
                     .blur(radius: index.isMultiple(of: 4) ? 0.5 : 0)
             }
         }
@@ -473,12 +512,17 @@ private struct SuspenseParticlesView: View {
     }
 
     private func xOffset(for index: Int) -> CGFloat {
-        let values: [CGFloat] = [-150, -124, -92, -68, -36, -8, 18, 46, 72, 108, 136, -116, -84, -28, 24, 84, 122, 148]
+        let values: [CGFloat] = [
+            -150, -124, -92, -68, -36, -8, 18, 46, 72, 108, 136, -116, -84, -28, 24, 84, 122, 148,
+        ]
         return values[index]
     }
 
     private func yOffset(for index: Int) -> CGFloat {
-        let values: [CGFloat] = [-96, -132, -148, -110, -168, -124, -156, -112, -146, -120, -90, 16, 34, 42, 28, 36, 20, 12]
+        let values: [CGFloat] = [
+            -96, -132, -148, -110, -168, -124, -156, -112, -146, -120, -90, 16, 34, 42, 28, 36, 20,
+            12,
+        ]
         return values[index]
     }
 }
@@ -599,7 +643,8 @@ private final class CapsuleOpeningParticleScene: SKScene {
 
     private func makeGlowEmitter() -> SKEmitterNode {
         let emitter = SKEmitterNode()
-        emitter.particleTexture = SKTexture(image: circleImage(color: UIColor.white.withAlphaComponent(0.9), diameter: 18))
+        emitter.particleTexture = SKTexture(
+            image: circleImage(color: UIColor.white.withAlphaComponent(0.9), diameter: 18))
         emitter.particleBirthRate = 26
         emitter.numParticlesToEmit = 120
         emitter.particleLifetime = 1.6
@@ -638,7 +683,9 @@ private final class CapsuleOpeningParticleScene: SKScene {
 
     private func makeDustEmitter() -> SKEmitterNode {
         let emitter = SKEmitterNode()
-        emitter.particleTexture = SKTexture(image: circleImage(color: UIColor(red: 1, green: 0.86, blue: 0.74, alpha: 0.9), diameter: 10))
+        emitter.particleTexture = SKTexture(
+            image: circleImage(
+                color: UIColor(red: 1, green: 0.86, blue: 0.74, alpha: 0.9), diameter: 10))
         emitter.particleBirthRate = 34
         emitter.numParticlesToEmit = 160
         emitter.particleLifetime = 1.9
@@ -659,7 +706,8 @@ private final class CapsuleOpeningParticleScene: SKScene {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: diameter, height: diameter))
         return renderer.image { context in
             color.setFill()
-            context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: CGSize(width: diameter, height: diameter)))
+            context.cgContext.fillEllipse(
+                in: CGRect(origin: .zero, size: CGSize(width: diameter, height: diameter)))
         }
     }
 

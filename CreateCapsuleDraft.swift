@@ -69,7 +69,9 @@ struct CreateCapsuleDraft {
             latitude: latitude,
             longitude: longitude,
             polaroidData: polaroids.map(\.data),
-            polaroidCaptions: polaroids.map { $0.caption.trimmingCharacters(in: .whitespacesAndNewlines) },
+            polaroidCaptions: polaroids.map {
+                $0.caption.trimmingCharacters(in: .whitespacesAndNewlines)
+            },
             stickerData: stickers.map(\.data),
             coverImageData: visionBoard.coverImageData,
             audioPaths: recordedAudioURLs
