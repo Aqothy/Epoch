@@ -445,15 +445,19 @@ private struct CreateCapsuleAudioPreviewRow: View {
 struct CreateCapsuleVisualSection: View {
     @Binding var polaroidItems: [PhotosPickerItem]
     @Binding var stickerItems: [PhotosPickerItem]
+    @Binding var videoItems: [PhotosPickerItem]
     @FocusState.Binding var focusedField: CapsuleComposerField?
 
     let isProcessingPolaroids: Bool
     let isProcessingSticker: Bool
+    let isProcessingVideos: Bool
     let polaroids: [ProcessedVisualAsset]
     let stickers: [ProcessedVisualAsset]
+    let videos: [DraftVideoMemory]
     let onUpdatePolaroidCaption: (UUID, String) -> Void
     let onRemovePolaroid: (Int) -> Void
     let onRemoveSticker: (Int) -> Void
+    let onRemoveVideo: (Int) -> Void
 
     private var polaroidColumns: [GridItem] {
         [GridItem(.adaptive(minimum: 190, maximum: 220), spacing: 18, alignment: .top)]
@@ -463,6 +467,23 @@ struct CreateCapsuleVisualSection: View {
         [GridItem(.adaptive(minimum: 108, maximum: 140), spacing: 14, alignment: .top)]
     }
 
+    private var videoColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 16, alignment: .top)]
+    }
+
+    private var processingStatusMessage: String? {
+        if isProcessingPolaroids {
+            return "Developing polaroids..."
+        }
+        if isProcessingSticker {
+            return "Cutting out stickers..."
+        }
+        if isProcessingVideos {
+            return "Spooling video memories..."
+        }
+        return nil
+    }
+
     var body: some View {
         EpochCard {
             VStack(alignment: .leading, spacing: 18) {
@@ -470,30 +491,51 @@ struct CreateCapsuleVisualSection: View {
                     eyebrow: "Memories",
                     title: "Make the box feel touchable",
                     detail:
-                        "Caption each polaroid and layer multiple stickers so the capsule feels handmade."
+                        "Caption each polaroid, layer stickers, and tuck in video memories without forcing them into the photo stack."
                 )
 
-                HStack(spacing: 12) {
-                    PhotosPicker(selection: $polaroidItems, maxSelectionCount: 6, matching: .images)
-                    {
-                        Label("Add polaroids", systemImage: "photo.stack")
-                    }
-                    .buttonStyle(EpochSecondaryButtonStyle())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        PhotosPicker(selection: $polaroidItems, matching: .images) {
+                            Label("Add polaroids", systemImage: "photo.stack")
+                        }
+                        .buttonStyle(EpochSecondaryButtonStyle())
 
-                    PhotosPicker(selection: $stickerItems, maxSelectionCount: 8, matching: .images)
-                    {
-                        Label("Add stickers", systemImage: "sparkles")
+                        PhotosPicker(selection: $stickerItems, matching: .images) {
+                            Label("Add stickers", systemImage: "sparkles")
+                        }
+                        .buttonStyle(EpochSecondaryButtonStyle())
+
+                        PhotosPicker(selection: $videoItems, matching: .videos) {
+                            Label("Add videos", systemImage: "video.badge.plus")
+                        }
+                        .buttonStyle(EpochSecondaryButtonStyle())
                     }
-                    .buttonStyle(EpochSecondaryButtonStyle())
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 12) {
+                            PhotosPicker(selection: $polaroidItems, matching: .images) {
+                                Label("Add polaroids", systemImage: "photo.stack")
+                            }
+                            .buttonStyle(EpochSecondaryButtonStyle())
+
+                            PhotosPicker(selection: $stickerItems, matching: .images) {
+                                Label("Add stickers", systemImage: "sparkles")
+                            }
+                            .buttonStyle(EpochSecondaryButtonStyle())
+                        }
+
+                        PhotosPicker(selection: $videoItems, matching: .videos) {
+                            Label("Add videos", systemImage: "video.badge.plus")
+                        }
+                        .buttonStyle(EpochSecondaryButtonStyle())
+                    }
                 }
 
-                if isProcessingPolaroids || isProcessingSticker {
-                    Text(
-                        isProcessingPolaroids
-                            ? "Developing polaroids..." : "Cutting out stickers..."
-                    )
-                    .font(.system(.footnote, design: .rounded))
-                    .foregroundStyle(EpochPalette.cocoa)
+                if let processingStatusMessage {
+                    Text(processingStatusMessage)
+                        .font(.system(.footnote, design: .rounded))
+                        .foregroundStyle(EpochPalette.cocoa)
                 }
 
                 if !polaroids.isEmpty {
@@ -532,6 +574,62 @@ struct CreateCapsuleVisualSection: View {
                         }
                     }
                     .padding(.vertical, 6)
+                }
+
+                if !videos.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Video memories")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(EpochPalette.ink)
+
+                        LazyVGrid(columns: videoColumns, alignment: .leading, spacing: 16) {
+                            ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
+                                VStack(alignment: .leading, spacing: 12) {
+                                    ZStack(alignment: .topTrailing) {
+                                        Image(uiImage: video.previewImage)
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(maxWidth: .infinity)
+                                            .aspectRatio(16 / 10, contentMode: .fit)
+                                            .clipShape(
+                                                RoundedRectangle(
+                                                    cornerRadius: 22, style: .continuous)
+                                            )
+
+                                        Text(video.durationLabel)
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 6)
+                                            .background(Color.black.opacity(0.68))
+                                            .clipShape(Capsule())
+                                            .padding(12)
+                                    }
+                                    .overlay {
+                                        Image(systemName: "play.circle.fill")
+                                            .font(.system(size: 34))
+                                            .foregroundStyle(.white.opacity(0.92))
+                                    }
+
+                                    Text(video.url.lastPathComponent)
+                                        .font(
+                                            .system(.footnote, design: .rounded).weight(.semibold)
+                                        )
+                                        .foregroundStyle(EpochPalette.ink)
+                                        .lineLimit(2)
+
+                                    Button("Remove") {
+                                        EpochHaptics.tap()
+                                        onRemoveVideo(index)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(EpochPalette.rose)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
                 }
 
                 if !stickers.isEmpty {

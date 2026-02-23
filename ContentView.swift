@@ -122,7 +122,7 @@ private struct CapsuleLibraryHero: View {
                 }
 
                 Text(
-                    "Seal notes, polaroids, voice memos, stickers, and a place in the world into something that feels worth opening."
+                    "Seal notes, polaroids, videos, voice memos, stickers, and a place in the world into something that feels worth opening."
                 )
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(EpochPalette.cocoa)
@@ -235,6 +235,12 @@ private struct CapsuleRow: View {
                             title: "\(capsule.textNotes.count) notes", systemImage: "note.text")
                         EpochPill(
                             title: "\(capsule.polaroidData.count) polaroids", systemImage: "photo")
+                        if !capsule.videoPaths.isEmpty {
+                            EpochPill(
+                                title: "\(capsule.videoPaths.count) videos",
+                                systemImage: "video.fill"
+                            )
+                        }
                     }
                 }
             }

@@ -1,3 +1,4 @@
+import AVKit
 import SpriteKit
 import SwiftData
 import SwiftUI
@@ -18,6 +19,7 @@ struct CapsuleDetailView: View {
     private let stickerImages: [UIImage]
     private let coverImage: UIImage?
     private let polaroidMemories: [CapsulePolaroidMemory]
+    private let videoMemories: [CapsuleVideoMemory]
 
     init(capsule: TimeCapsule) {
         self.capsule = capsule
@@ -25,6 +27,7 @@ struct CapsuleDetailView: View {
         stickerImages = capsule.stickerData.compactMap(UIImage.init(data:))
         coverImage = capsule.coverImageData.flatMap(UIImage.init(data:))
         polaroidMemories = capsule.polaroidMemories
+        videoMemories = capsule.videoMemories
     }
 
     private var isDateUnlocked: Bool {
@@ -164,6 +167,24 @@ struct CapsuleDetailView: View {
                     )
                 }
 
+                if !videoMemories.isEmpty {
+                    EpochCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            EpochSectionHeader(
+                                eyebrow: "Videos",
+                                title: "Motion memories stay separate from the polaroids",
+                                detail: "Play them when you want. They do not auto-start."
+                            )
+
+                            LazyVStack(spacing: 18) {
+                                ForEach(videoMemories) { memory in
+                                    CapsuleVideoMemoryCard(memory: memory)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if !polaroidMemories.isEmpty {
                     EpochCard {
                         VStack(alignment: .leading, spacing: 16) {
@@ -282,6 +303,50 @@ struct CapsuleDetailView: View {
         EpochHaptics.celebrate()
     }
 
+}
+
+private struct CapsuleVideoMemoryCard: View {
+    let memory: CapsuleVideoMemory
+
+    @State private var player: AVPlayer
+    @State private var durationLabel = ""
+
+    init(memory: CapsuleVideoMemory) {
+        self.memory = memory
+        _player = State(initialValue: AVPlayer(url: memory.url))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VideoPlayer(player: player)
+                .aspectRatio(16 / 10, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(alignment: .topTrailing) {
+                    if !durationLabel.isEmpty {
+                        Text(durationLabel)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.black.opacity(0.68))
+                            .clipShape(Capsule())
+                            .padding(14)
+                    }
+                }
+
+            Text(memory.url.lastPathComponent)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundStyle(EpochPalette.ink)
+                .lineLimit(2)
+        }
+        .onDisappear {
+            player.pause()
+        }
+        .task(id: memory.url) {
+            let duration = await VideoMemorySupport.loadDuration(for: memory.url)
+            durationLabel = VideoMemorySupport.formattedDuration(duration)
+        }
+    }
 }
 
 private struct CapsuleSuspenseHero: View {
