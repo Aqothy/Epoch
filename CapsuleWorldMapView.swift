@@ -226,10 +226,6 @@ private struct CapsuleMapSelectionPanel: View {
     let onSelectCapsule: (TimeCapsule) -> Void
     let onClose: () -> Void
 
-    @State private var lookAroundScene: MKLookAroundScene?
-    @State private var isLoadingLookAround = false
-    @State private var lookAroundErrorMessage: String?
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 12) {
@@ -259,7 +255,7 @@ private struct CapsuleMapSelectionPanel: View {
                 .accessibilityLabel("Close map preview")
             }
 
-            lookAroundSection
+            CapsuleMapOfflinePreview(group: group)
 
             ScrollView {
                 VStack(spacing: 10) {
@@ -282,80 +278,60 @@ private struct CapsuleMapSelectionPanel: View {
                 .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.08), radius: 20, y: 8)
-        .task(id: group.id) {
-            await loadLookAroundScene()
-        }
     }
+}
 
-    @ViewBuilder
-    private var lookAroundSection: some View {
-        Group {
-            if isLoadingLookAround {
-                ProgressView("Loading street view...")
-                    .frame(maxWidth: .infinity, minHeight: 180)
-                    .background(Color.secondary.opacity(0.08))
-            } else if let lookAroundScene {
-                LookAroundPreview(
-                    initialScene: lookAroundScene,
-                    allowsNavigation: true,
-                    showsRoadLabels: false,
-                    pointsOfInterest: .all,
-                    badgePosition: .topTrailing
+private struct CapsuleMapOfflinePreview: View {
+    let group: BuriedCapsuleGroup
+
+    var body: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [EpochPalette.peach.opacity(0.9), EpochPalette.coral.opacity(0.82)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 108, height: 108)
+
+                Image(systemName: "location.fill")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Offline Burial Spot")
+                    .font(.headline)
+                    .foregroundStyle(EpochPalette.ink)
+
+                Text(group.locationSummary)
+                    .font(.subheadline)
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .lineLimit(3)
+
+                Label(
+                    group.capsules.count == 1 ? "1 capsule pinned here" : "\(group.capsules.count) capsules pinned here",
+                    systemImage: "shippingbox.fill"
                 )
-            } else {
-                VStack(spacing: 10) {
-                    Image(systemName: "binoculars.fill")
-                        .font(.title2)
-                        .foregroundStyle(.secondary)
-
-                    Text("Street view isn't available for this spot yet.")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-
-                    if let lookAroundErrorMessage {
-                        Text(lookAroundErrorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 180)
-                .padding()
-                .background(Color.secondary.opacity(0.08))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(EpochPalette.rose)
             }
+
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180)
+        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180, alignment: .leading)
+        .padding(.horizontal, 18)
+        .background(
+            LinearGradient(
+                colors: [Color.white.opacity(0.92), EpochPalette.cream.opacity(0.88)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    @MainActor
-    private func loadLookAroundScene() async {
-        isLoadingLookAround = true
-        lookAroundScene = nil
-        lookAroundErrorMessage = nil
-
-        do {
-            lookAroundScene = try await requestLookAroundScene()
-        } catch {
-            lookAroundErrorMessage = error.localizedDescription
-        }
-
-        isLoadingLookAround = false
-    }
-
-    private func requestLookAroundScene() async throws -> MKLookAroundScene? {
-        let request = MKLookAroundSceneRequest(coordinate: group.coordinate)
-
-        return try await withCheckedThrowingContinuation {
-            (continuation: CheckedContinuation<MKLookAroundScene?, Error>) in
-            request.getSceneWithCompletionHandler { scene, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume(returning: scene)
-                }
-            }
-        }
     }
 }
 

@@ -16,7 +16,6 @@ class CapsuleLocationManager: NSObject {
     private(set) var errorMessage: String?
 
     private let manager = CLLocationManager()
-    private let geocoder = CLGeocoder()
 
     override init() {
         super.init()
@@ -50,35 +49,10 @@ class CapsuleLocationManager: NSObject {
     }
 
     func clearCapturedLocation() {
-        geocoder.cancelGeocode()
         capturedLocation = nil
         errorMessage = nil
         isRequestingLocation = false
     }
-
-    private func resolveLocationName(for location: CLLocation) async -> String {
-        do {
-            let placemarks = try await geocoder.reverseGeocodeLocation(location)
-            if let placemark = placemarks.first {
-                let components = [
-                    placemark.locality,
-                    placemark.administrativeArea,
-                    placemark.country,
-                ]
-                .compactMap { $0 }
-                .filter { !$0.isEmpty }
-
-                if !components.isEmpty {
-                    return components.joined(separator: ", ")
-                }
-            }
-        } catch {
-            // Fall back to coordinates when reverse geocoding is unavailable.
-        }
-
-        return TimeCapsule.formattedCoordinates(for: location.coordinate)
-    }
-
 }
 
 extension CapsuleLocationManager: @MainActor CLLocationManagerDelegate {
@@ -104,16 +78,13 @@ extension CapsuleLocationManager: @MainActor CLLocationManagerDelegate {
             return
         }
 
-        Task {
-            let displayName = await resolveLocationName(for: location)
-            capturedLocation = CapsuleBurialLocation(
-                latitude: location.coordinate.latitude,
-                longitude: location.coordinate.longitude,
-                displayName: displayName
-            )
-            errorMessage = nil
-            isRequestingLocation = false
-        }
+        capturedLocation = CapsuleBurialLocation(
+            latitude: location.coordinate.latitude,
+            longitude: location.coordinate.longitude,
+            displayName: TimeCapsule.formattedCoordinates(for: location.coordinate)
+        )
+        errorMessage = nil
+        isRequestingLocation = false
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
