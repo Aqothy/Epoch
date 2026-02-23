@@ -9,6 +9,11 @@ struct CapsulePolaroidMemory: Identifiable {
     let caption: String
 }
 
+struct CapsuleVideoMemory: Identifiable {
+    let id: Int
+    let url: URL
+}
+
 @Model
 class TimeCapsule {
     var id: UUID
@@ -30,6 +35,7 @@ class TimeCapsule {
     var stickerData: [Data]
     var coverImageData: Data?
     var audioPaths: [URL]
+    var videoPaths: [URL]
 
     var coordinate: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
@@ -53,6 +59,12 @@ class TimeCapsule {
                 image: image,
                 caption: polaroidCaptions.indices.contains(index) ? polaroidCaptions[index] : ""
             )
+        }
+    }
+
+    var videoMemories: [CapsuleVideoMemory] {
+        videoPaths.enumerated().map { index, url in
+            CapsuleVideoMemory(id: index, url: url)
         }
     }
 
@@ -84,7 +96,8 @@ class TimeCapsule {
         polaroidCaptions: [String] = [],
         stickerData: [Data] = [],
         coverImageData: Data? = nil,
-        audioPaths: [URL] = []
+        audioPaths: [URL] = [],
+        videoPaths: [URL] = []
     ) {
         self.id = id
         self.title = title
@@ -103,6 +116,7 @@ class TimeCapsule {
         self.stickerData = stickerData
         self.coverImageData = coverImageData
         self.audioPaths = audioPaths
+        self.videoPaths = videoPaths
     }
 
     static func formattedCoordinates(for coordinate: CLLocationCoordinate2D) -> String {

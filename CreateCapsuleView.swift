@@ -37,18 +37,40 @@ struct CreateCapsuleView: View {
 
     @State private var polaroidItems: [PhotosPickerItem] = []
     @State private var stickerItems: [PhotosPickerItem] = []
+    @State private var videoItems: [PhotosPickerItem] = []
     @State private var isProcessingPolaroids = false
     @State private var isProcessingSticker = false
+    @State private var isProcessingVideos = false
     @State private var polaroidSelectionToken = UUID()
     @State private var stickerSelectionToken = UUID()
+    @State private var videoSelectionToken = UUID()
     @State private var hasRequestedInitialLocation = false
     @State private var isSealingCapsule = false
+    @State private var hasSavedCapsule = false
     @FocusState private var focusedField: CapsuleComposerField?
+
+    private var isProcessingMedia: Bool {
+        isProcessingPolaroids || isProcessingSticker || isProcessingVideos
+    }
+
+    private var mediaProcessingMessage: String {
+        if isProcessingPolaroids {
+            return "Developing polaroids..."
+        }
+        if isProcessingSticker {
+            return "Cutting out stickers..."
+        }
+        if isProcessingVideos {
+            return "Spooling video memories..."
+        }
+        return "Processing memories..."
+    }
 
     private var canSave: Bool {
         !draft.trimmedTitle.isEmpty
             && !isProcessingPolaroids
             && !isProcessingSticker
+            && !isProcessingVideos
             && !isRecording
             && !locationManager.isRequestingLocation
             && draft.hasCapturedBurialLocation
@@ -64,6 +86,11 @@ struct CreateCapsuleView: View {
                     ScrollView {
                         composerLayout(for: proxy.size.width)
                     }
+                    .simultaneousGesture(
+                        TapGesture().onEnded {
+                            focusedField = nil
+                        }
+                    )
                 }
             }
             .navigationTitle("New Capsule")
@@ -72,13 +99,6 @@ struct CreateCapsuleView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         dismiss()
-                    }
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-
-                    Button("Done") {
-                        focusedField = nil
                     }
                 }
             }
@@ -102,9 +122,16 @@ struct CreateCapsuleView: View {
                 .background(.ultraThinMaterial)
             }
             .overlay {
-                if isSealingCapsule {
-                    CapsuleSealingOverlay()
-                        .transition(.opacity)
+                ZStack {
+                    if isProcessingMedia {
+                        MediaProcessingOverlay(message: mediaProcessingMessage)
+                            .transition(.opacity)
+                    }
+
+                    if isSealingCapsule {
+                        CapsuleSealingOverlay()
+                            .transition(.opacity)
+                    }
                 }
             }
             .alert(item: $presentedAlert) { alert in
@@ -166,11 +193,19 @@ struct CreateCapsuleView: View {
                     await refreshStickers(from: newItems, token: token)
                 }
             }
+            .onChange(of: videoItems) { _, newItems in
+                let token = UUID()
+                videoSelectionToken = token
+                Task {
+                    await refreshVideos(from: newItems, token: token)
+                }
+            }
             .onChange(of: locationManager.capturedLocation) { _, capturedLocation in
                 draft.applyBurialLocation(capturedLocation)
             }
             .onDisappear {
                 audioPlayback.stopPlayback()
+                cleanupUnsavedMedia()
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -267,14 +302,18 @@ struct CreateCapsuleView: View {
         CreateCapsuleVisualSection(
             polaroidItems: $polaroidItems,
             stickerItems: $stickerItems,
+            videoItems: $videoItems,
             focusedField: $focusedField,
             isProcessingPolaroids: isProcessingPolaroids,
             isProcessingSticker: isProcessingSticker,
+            isProcessingVideos: isProcessingVideos,
             polaroids: draft.polaroids,
             stickers: draft.stickers,
+            videos: draft.videoMemories,
             onUpdatePolaroidCaption: updatePolaroidCaption,
             onRemovePolaroid: removePolaroid,
-            onRemoveSticker: removeSticker
+            onRemoveSticker: removeSticker,
+            onRemoveVideo: removeVideo
         )
     }
 
@@ -304,6 +343,9 @@ struct CreateCapsuleView: View {
         if isRecording {
             return "Stop recording before sealing."
         }
+        if isProcessingVideos {
+            return "Finish importing the video memories first."
+        }
         return "Finish the memories above, then seal the box."
     }
 
@@ -325,6 +367,7 @@ struct CreateCapsuleView: View {
         do {
             modelContext.insert(draft.capsule)
             try modelContext.save()
+            hasSavedCapsule = true
             EpochHaptics.celebrate()
             dismiss()
         } catch {
@@ -372,6 +415,16 @@ struct CreateCapsuleView: View {
         }
         draft.stickers.remove(at: index)
         stickerItems.remove(at: index)
+    }
+
+    private func removeVideo(at index: Int) {
+        guard draft.videoMemories.indices.contains(index) else { return }
+
+        let video = draft.videoMemories.remove(at: index)
+        if videoItems.indices.contains(index) {
+            videoItems.remove(at: index)
+        }
+        deleteVideoFile(at: video.url)
     }
 
     private func deleteAudio(_ url: URL) {
@@ -497,6 +550,66 @@ struct CreateCapsuleView: View {
         try? FileManager.default.removeItem(at: url)
     }
 
+    private func persistImportedVideo(from sourceURL: URL) throws -> URL {
+        let destinationURL = persistentVideoURL(
+            for: sourceURL.deletingPathExtension().lastPathComponent,
+            pathExtension: sourceURL.pathExtension
+        )
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            try FileManager.default.removeItem(at: destinationURL)
+        }
+
+        try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+        return destinationURL
+    }
+
+    private func persistentVideoURL(for baseName: String, pathExtension: String) -> URL {
+        let directory =
+            FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let sanitizedBaseName =
+            baseName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "/", with: "-")
+        let fallbackName = sanitizedBaseName.isEmpty ? "video-memory" : sanitizedBaseName
+        let safeExtension = pathExtension.isEmpty ? "mov" : pathExtension
+        return directory.appendingPathComponent("\(fallbackName)-\(UUID().uuidString)")
+            .appendingPathExtension(safeExtension)
+    }
+
+    private func deleteVideoFile(at url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func cleanupUnsavedMedia() {
+        guard !hasSavedCapsule else { return }
+
+        if let audioRecorder {
+            audioRecorder.stop()
+            self.audioRecorder = nil
+            isRecording = false
+            try? AVAudioSession.sharedInstance().setActive(false)
+        }
+
+        if let currentRecordingURL {
+            deleteAudioFile(at: currentRecordingURL)
+            self.currentRecordingURL = nil
+        }
+
+        for url in draft.recordedAudioURLs {
+            deleteAudioFile(at: url)
+        }
+
+        for video in draft.videoMemories {
+            deleteVideoFile(at: video.url)
+        }
+
+        draft.recordedAudioURLs = []
+        draft.videoMemories = []
+    }
+
     private func requestMicrophonePermission() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
     }
@@ -563,6 +676,130 @@ struct CreateCapsuleView: View {
 
         guard stickerSelectionToken == token else { return }
         draft.stickers = processed
+    }
+
+    @MainActor
+    private func refreshVideos(from items: [PhotosPickerItem], token: UUID) async {
+        isProcessingVideos = true
+        defer {
+            if videoSelectionToken == token {
+                isProcessingVideos = false
+            }
+        }
+
+        guard !items.isEmpty else {
+            for video in draft.videoMemories {
+                deleteVideoFile(at: video.url)
+            }
+            draft.videoMemories = []
+            return
+        }
+
+        let existingVideosByIdentifier = draft.videoMemories.reduce(
+            into: [
+                String:
+                    DraftVideoMemory
+            ]()
+        ) { partialResult, video in
+            guard let pickerIdentifier = video.pickerIdentifier else { return }
+            partialResult[pickerIdentifier] = video
+        }
+
+        let previousURLs = Set(draft.videoMemories.map(\.url))
+        var retainedURLs: Set<URL> = []
+        var processed: [DraftVideoMemory] = []
+        let cleanupAbandonedImports = {
+            for url in retainedURLs.subtracting(previousURLs) {
+                deleteVideoFile(at: url)
+            }
+        }
+
+        for item in items {
+            guard videoSelectionToken == token else {
+                cleanupAbandonedImports()
+                return
+            }
+
+            if let pickerIdentifier = item.itemIdentifier,
+                let existingVideo = existingVideosByIdentifier[pickerIdentifier]
+            {
+                processed.append(existingVideo)
+                retainedURLs.insert(existingVideo.url)
+                continue
+            }
+
+            guard let pickedVideo = try? await item.loadTransferable(type: PickedVideoFile.self)
+            else {
+                continue
+            }
+
+            do {
+                let persistedURL = try persistImportedVideo(from: pickedVideo.url)
+                deleteVideoFile(at: pickedVideo.url)
+                guard videoSelectionToken == token else {
+                    deleteVideoFile(at: persistedURL)
+                    cleanupAbandonedImports()
+                    return
+                }
+
+                let video = await DraftVideoMemory.load(
+                    pickerIdentifier: item.itemIdentifier,
+                    url: persistedURL
+                )
+                guard videoSelectionToken == token else {
+                    deleteVideoFile(at: persistedURL)
+                    cleanupAbandonedImports()
+                    return
+                }
+
+                processed.append(video)
+                retainedURLs.insert(persistedURL)
+            } catch {
+                deleteVideoFile(at: pickedVideo.url)
+                continue
+            }
+        }
+
+        guard videoSelectionToken == token else {
+            cleanupAbandonedImports()
+            return
+        }
+
+        for url in previousURLs.subtracting(retainedURLs) {
+            deleteVideoFile(at: url)
+        }
+        draft.videoMemories = processed
+    }
+}
+
+private struct MediaProcessingOverlay: View {
+    let message: String
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .ignoresSafeArea()
+
+            VStack(spacing: 18) {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(EpochPalette.rose)
+
+                Text("Processing your memories")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
+
+                Text(message)
+                    .font(.system(.body, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+            }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 30)
+            .background(Color.white.opacity(0.88))
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .shadow(color: EpochPalette.coral.opacity(0.18), radius: 24, y: 16)
+            .padding(28)
+        }
     }
 }
 

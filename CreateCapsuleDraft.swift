@@ -14,6 +14,7 @@ struct CreateCapsuleDraft {
     var recordedAudioURLs: [URL] = []
     var polaroids: [ProcessedVisualAsset] = []
     var stickers: [ProcessedVisualAsset] = []
+    var videoMemories: [DraftVideoMemory] = []
     var visionBoard = VisionBoardDraft()
 
     var trimmedTitle: String {
@@ -74,7 +75,8 @@ struct CreateCapsuleDraft {
             },
             stickerData: stickers.map(\.data),
             coverImageData: visionBoard.coverImageData,
-            audioPaths: recordedAudioURLs
+            audioPaths: recordedAudioURLs,
+            videoPaths: videoMemories.map(\.url)
         )
     }
 }
@@ -106,5 +108,44 @@ struct ProcessedVisualAsset: Identifiable {
     init?(id: UUID = UUID(), data: Data, caption: String = "") {
         guard let previewImage = UIImage(data: data) else { return nil }
         self.init(id: id, data: data, previewImage: previewImage, caption: caption)
+    }
+}
+
+struct DraftVideoMemory: Identifiable {
+    let id: UUID
+    let pickerIdentifier: String?
+    let url: URL
+    let previewImage: UIImage
+    let duration: TimeInterval
+
+    var durationLabel: String {
+        VideoMemorySupport.formattedDuration(duration)
+    }
+
+    init(
+        id: UUID = UUID(),
+        pickerIdentifier: String?,
+        url: URL,
+        previewImage: UIImage,
+        duration: TimeInterval
+    ) {
+        self.id = id
+        self.pickerIdentifier = pickerIdentifier
+        self.url = url
+        self.previewImage = previewImage
+        self.duration = duration
+    }
+
+    static func load(id: UUID = UUID(), pickerIdentifier: String?, url: URL) async
+        -> DraftVideoMemory
+    {
+        let metadata = await VideoMemorySupport.loadPreviewAndDuration(for: url)
+        return DraftVideoMemory(
+            id: id,
+            pickerIdentifier: pickerIdentifier,
+            url: url,
+            previewImage: metadata.previewImage,
+            duration: metadata.duration
+        )
     }
 }
