@@ -163,7 +163,7 @@ struct CapsuleDetailView: View {
                                             .foregroundStyle(EpochPalette.ink)
 
                                         Text(note)
-                                            .font(.system(.body, design: .serif))
+                                            .font(.system(size: 18, weight: .medium, design: .serif))
                                             .foregroundStyle(EpochPalette.ink.opacity(0.88))
                                     }
                                 }
@@ -203,8 +203,8 @@ struct CapsuleDetailView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             EpochSectionHeader(
                                 eyebrow: "Polaroids",
-                                title: "Tap a photo and let it float forward",
-                                detail: "Each photo gets its own focus moment."
+                                title: "Tap any photo to see it bigger",
+                                detail: "Each polaroid expands when tapped."
                             )
 
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -320,9 +320,11 @@ struct CapsuleDetailView: View {
     private func handleCapsuleTapFromAR() {
         isPresentingARExperience = false
 
+        guard isDateUnlocked else { return }
+
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(120))
-            beginOpeningSequence(previewOnly: !isDateUnlocked)
+            try? await Task.sleep(for: .milliseconds(250))
+            revealCapsule()
         }
     }
 
@@ -340,44 +342,14 @@ struct CapsuleDetailView: View {
 private struct CapsuleVideoMemoryCard: View {
     let memory: CapsuleVideoMemory
 
-    @State private var player: AVPlayer
     @State private var durationLabel = ""
 
-    init(memory: CapsuleVideoMemory) {
-        self.memory = memory
-        _player = State(initialValue: AVPlayer(url: memory.url))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VideoPlayer(player: player)
-                .aspectRatio(16 / 10, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(alignment: .topTrailing) {
-                    if !durationLabel.isEmpty {
-                        Text(durationLabel)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.black.opacity(0.68))
-                            .clipShape(Capsule())
-                            .padding(14)
-                    }
-                }
-
-            Text(memory.url.lastPathComponent)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                .foregroundStyle(EpochPalette.ink)
-                .lineLimit(2)
-        }
-        .onDisappear {
-            player.pause()
-        }
-        .task(id: memory.url) {
-            let duration = await VideoMemorySupport.loadDuration(for: memory.url)
-            durationLabel = VideoMemorySupport.formattedDuration(duration)
-        }
+        EpochVideoPlayer(url: memory.url, durationLabel: durationLabel.isEmpty ? nil : durationLabel)
+            .task(id: memory.url) {
+                let duration = await VideoMemorySupport.loadDuration(for: memory.url)
+                durationLabel = VideoMemorySupport.formattedDuration(duration)
+            }
     }
 }
 
@@ -388,7 +360,6 @@ private struct CapsuleSuspenseHero: View {
     let onOpen: () -> Void
 
     @State private var pulse = false
-    @State private var float = false
 
     var body: some View {
         VStack(spacing: 24) {
@@ -400,11 +371,13 @@ private struct CapsuleSuspenseHero: View {
                         Image(uiImage: coverImage)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 320, height: 240)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 240)
                             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
                     } else {
                         CardboardBoxSurface()
-                            .frame(width: 320, height: 240)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 240)
                             .overlay {
                                 VStack(spacing: 14) {
                                     Image(systemName: "shippingbox.fill")
@@ -423,9 +396,8 @@ private struct CapsuleSuspenseHero: View {
                     y: 18
                 )
                 .scaleEffect(pulse ? 1.015 : 0.985)
-                .offset(y: float ? -6 : 4)
             }
-            .frame(height: 360)
+            .frame(minHeight: 280)
 
             VStack(spacing: 12) {
                 EpochPill(
@@ -436,7 +408,7 @@ private struct CapsuleSuspenseHero: View {
                 )
 
                 Text(capsule.title)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .font(Font.system(.largeTitle, design: .rounded).bold())
                     .foregroundStyle(EpochPalette.ink)
                     .multilineTextAlignment(.center)
 
@@ -468,9 +440,6 @@ private struct CapsuleSuspenseHero: View {
         .onAppear {
             withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
                 pulse = true
-            }
-            withAnimation(.easeInOut(duration: 2.1).repeatForever(autoreverses: true)) {
-                float = true
             }
         }
     }

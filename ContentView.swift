@@ -95,7 +95,7 @@ private struct CapsuleLibraryHero: View {
                             .tracking(2)
                             .foregroundStyle(EpochPalette.rose)
 
-                        Text("Warm little boxes for future feelings")
+                        Text("A box for every version of you")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
                     }
@@ -122,7 +122,7 @@ private struct CapsuleLibraryHero: View {
                 }
 
                 Text(
-                    "Seal notes, polaroids, videos, voice memos, stickers, and a place in the world into something that feels worth opening."
+                    "Pack memories into a box, seal it, and let time do the rest."
                 )
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(EpochPalette.cocoa)
@@ -141,7 +141,7 @@ private struct CapsuleEmptyState: View {
         EpochCard {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Your shelf is empty")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(EpochPalette.ink)
 
                 Text(

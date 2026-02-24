@@ -81,14 +81,15 @@ struct EventPickerSheet: View {
                 return
             }
 
-            let start = Date()
-            let end = Calendar.current.date(byAdding: .day, value: 30, to: start) ?? start
+            let now = Date()
+            let start = Calendar.current.date(byAdding: .month, value: -1, to: now) ?? now
+            let end = Calendar.current.date(byAdding: .month, value: 1, to: now) ?? now
             let predicate = eventStore.predicateForEvents(
                 withStart: start, end: end, calendars: nil)
             events = eventStore.events(matching: predicate).sorted { $0.startDate < $1.startDate }
 
             if events.isEmpty {
-                statusMessage = "No upcoming events found."
+                statusMessage = "No events found in your calendar."
             }
         } catch {
             statusMessage = "Unable to load events."

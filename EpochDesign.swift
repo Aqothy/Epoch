@@ -105,7 +105,7 @@ struct EpochSectionHeader: View {
                 .foregroundStyle(EpochPalette.rose)
 
             Text(title)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .font(.system(size: 22, weight: .bold, design: .rounded))
                 .foregroundStyle(EpochPalette.ink)
 
             Text(detail)
@@ -213,18 +213,19 @@ struct PolaroidFrame: View {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
-                .frame(height: isFocused ? 260 : 180)
+                .frame(height: isFocused ? 300 : 210)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-            Text(
-                (caption?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-                    ? caption : "A tiny memory worth keeping") ?? "A tiny memory worth keeping"
-            )
-            .font(.system(isFocused ? .body : .footnote, design: .serif))
-            .foregroundStyle(EpochPalette.ink)
-            .lineLimit(isFocused ? 4 : 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, 6)
+            if let trimmed = caption?.trimmingCharacters(in: .whitespacesAndNewlines),
+                !trimmed.isEmpty
+            {
+                Text(trimmed)
+                    .font(.system(isFocused ? .body : .footnote, design: .serif))
+                    .foregroundStyle(EpochPalette.ink)
+                    .lineLimit(isFocused ? 4 : 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 6)
+            }
         }
         .padding(.top, 12)
         .padding(.horizontal, 12)
@@ -235,7 +236,6 @@ struct PolaroidFrame: View {
             color: Color.black.opacity(isFocused ? 0.24 : 0.12), radius: isFocused ? 28 : 16,
             y: isFocused ? 18 : 12
         )
-        .rotationEffect(.degrees(isFocused ? 0 : -2.2))
     }
 }
 

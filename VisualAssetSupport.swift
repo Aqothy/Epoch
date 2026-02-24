@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import CoreTransferable
 import PhotosUI
 import SwiftUI
@@ -150,6 +151,40 @@ enum VideoMemorySupport {
             )
             symbol?.draw(in: CGRect(origin: iconOrigin, size: iconSize))
         }
+    }
+}
+
+struct EpochVideoPlayer: View {
+    let url: URL
+    var durationLabel: String? = nil
+
+    @State private var player: AVPlayer
+
+    init(url: URL, durationLabel: String? = nil) {
+        self.url = url
+        self.durationLabel = durationLabel
+        _player = State(initialValue: AVPlayer(url: url))
+    }
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .aspectRatio(16 / 10, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if let durationLabel {
+                    Text(durationLabel)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.black.opacity(0.68))
+                        .clipShape(Capsule())
+                        .padding(12)
+                }
+            }
+            .onDisappear {
+                player.pause()
+            }
     }
 }
 

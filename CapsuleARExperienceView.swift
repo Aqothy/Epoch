@@ -12,10 +12,13 @@ struct CapsuleARExperienceView: View {
 
     @State private var hasPlacedCapsule = false
     @State private var isCompletingOpen = false
-    @State private var statusMessage = "Tap a floor or table to place your capsule."
+    @State private var statusMessage = "Tap a flat surface to place the capsule."
+    @State private var holdProgress: Double = 0
 
     private var openPrompt: String {
-        isUnlocked ? "Tap the capsule to open it." : "Tap the capsule to preview the opening."
+        isUnlocked
+            ? "Hold the capsule for 2 seconds to open it."
+            : "Hold the capsule for a preview opening."
     }
 
     var body: some View {
@@ -26,6 +29,7 @@ struct CapsuleARExperienceView: View {
                     coverImage: capsule.coverImage,
                     onPlacementStateChanged: { hasPlacedCapsule = $0 },
                     onStatusMessageChanged: { statusMessage = $0 },
+                    onHoldProgressChanged: { holdProgress = $0 },
                     onCapsuleTapped: completeOpenFlow
                 )
                 .ignoresSafeArea()
@@ -43,9 +47,28 @@ struct CapsuleARExperienceView: View {
         VStack(spacing: 0) {
             topBar
             Spacer()
+            if holdProgress > 0 {
+                holdProgressRing
+                    .padding(.bottom, 20)
+                    .transition(.opacity)
+            }
             instructionCard
         }
         .ignoresSafeArea(edges: .bottom)
+        .animation(.easeInOut(duration: 0.2), value: holdProgress > 0)
+    }
+
+    private var holdProgressRing: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.white.opacity(0.25), lineWidth: 5)
+            Circle()
+                .trim(from: 0, to: holdProgress)
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 0.05), value: holdProgress)
+        }
+        .frame(width: 64, height: 64)
     }
 
     private var topBar: some View {
@@ -130,6 +153,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
     let coverImage: UIImage?
     let onPlacementStateChanged: (Bool) -> Void
     let onStatusMessageChanged: (String) -> Void
+    let onHoldProgressChanged: (Double) -> Void
     let onCapsuleTapped: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -156,7 +180,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             let sceneEntity: Entity
             let interactiveRoot: ModelEntity
             let lidPivot: Entity?
-            let seal: Entity?
         }
 
         var parent: CapsuleARCameraView
@@ -164,10 +187,13 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         private weak var arView: ARView?
         private weak var capsuleEntity: ModelEntity?
         private weak var lidPivotEntity: Entity?
-        private weak var sealEntity: Entity?
         private var capsuleAnchor: AnchorEntity?
+        private var capsuleBaseTransform: Transform?
         private var isOpeningCapsule = false
         private var openSequenceTask: Task<Void, Never>?
+        private var holdFeedbackTask: Task<Void, Never>?
+        private var holdingCapsule = false
+        private var holdStartTime: Date?
 
         init(parent: CapsuleARCameraView) {
             self.parent = parent
@@ -180,6 +206,11 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
             let tapGesture = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
             arView.addGestureRecognizer(tapGesture)
+
+            let holdGesture = UILongPressGestureRecognizer(
+                target: self, action: #selector(handleLongPress(_:)))
+            holdGesture.minimumPressDuration = 0.05
+            arView.addGestureRecognizer(holdGesture)
         }
 
         @MainActor
@@ -208,11 +239,108 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
             if let tappedEntity = arView.entity(at: location), entityBelongsToCapsule(tappedEntity)
             {
-                playOpenSequence()
+                playShakeAnimation()
+                EpochHaptics.tap()
                 return
             }
 
             placeOrMoveCapsule(at: location)
+        }
+
+        @MainActor
+        @objc
+        private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+            guard let arView else { return }
+            guard !isOpeningCapsule else { return }
+
+            let location = recognizer.location(in: arView)
+
+            switch recognizer.state {
+            case .began:
+                if let tappedEntity = arView.entity(at: location),
+                    entityBelongsToCapsule(tappedEntity)
+                {
+                    holdingCapsule = true
+                    holdStartTime = Date()
+                    startHoldFeedback()
+                } else {
+                    holdingCapsule = false
+                }
+            case .ended:
+                if holdingCapsule {
+                    holdingCapsule = false
+                    let elapsed = holdStartTime.map { Date().timeIntervalSince($0) } ?? 0
+                    holdStartTime = nil
+                    holdFeedbackTask?.cancel()
+                    holdFeedbackTask = nil
+                    parent.onHoldProgressChanged(0)
+                    if elapsed < 2.0 {
+                        playShakeAnimation()
+                    }
+                } else {
+                    placeOrMoveCapsule(at: location)
+                }
+            case .cancelled, .failed:
+                holdingCapsule = false
+                holdStartTime = nil
+                holdFeedbackTask?.cancel()
+                holdFeedbackTask = nil
+                parent.onHoldProgressChanged(0)
+            default:
+                break
+            }
+        }
+
+        @MainActor
+        private func startHoldFeedback() {
+            holdFeedbackTask?.cancel()
+            let start = Date()
+            var lastHapticTime = Date.distantPast
+            holdFeedbackTask = Task { @MainActor in
+                while !Task.isCancelled {
+                    let elapsed = Date().timeIntervalSince(start)
+                    let progress = min(elapsed / 2.0, 1.0)
+                    parent.onHoldProgressChanged(progress)
+
+                    if Date().timeIntervalSince(lastHapticTime) >= 0.35 {
+                        EpochHaptics.tap()
+                        playShakeAnimation()
+                        lastHapticTime = Date()
+                    }
+
+                    if elapsed >= 2.0 {
+                        playOpenSequence()
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+        }
+
+        @MainActor
+        private func playShakeAnimation() {
+            guard let capsuleEntity, let base = capsuleBaseTransform else { return }
+            let parentEntity = capsuleEntity.parent
+
+            var shakeA = base
+            shakeA.rotation =
+                simd_quatf(angle: 0.08, axis: SIMD3<Float>(0, 1, 0)) * base.rotation
+
+            var shakeB = base
+            shakeB.rotation =
+                simd_quatf(angle: -0.08, axis: SIMD3<Float>(0, 1, 0)) * base.rotation
+
+            capsuleEntity.move(
+                to: shakeA, relativeTo: parentEntity, duration: 0.06, timingFunction: .easeInOut)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(60))
+                capsuleEntity.move(
+                    to: shakeB, relativeTo: parentEntity, duration: 0.06,
+                    timingFunction: .easeInOut)
+                try? await Task.sleep(for: .milliseconds(60))
+                capsuleEntity.move(
+                    to: base, relativeTo: parentEntity, duration: 0.06, timingFunction: .easeInOut)
+            }
         }
 
         @MainActor
@@ -241,12 +369,12 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
             capsuleAnchor = anchor
             capsuleEntity = placedCapsule.interactiveRoot
+            capsuleBaseTransform = placedCapsule.interactiveRoot.transform
             lidPivotEntity = placedCapsule.lidPivot
-            sealEntity = placedCapsule.seal
             isOpeningCapsule = false
 
             parent.onPlacementStateChanged(true)
-            parent.onStatusMessageChanged("Tap the capsule to open it.")
+            parent.onStatusMessageChanged("Hold the capsule for 2 seconds to open it.")
         }
 
         @MainActor
@@ -255,8 +383,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
                 color: UIColor(red: 0.82, green: 0.64, blue: 0.46, alpha: 1), isMetallic: false)
             let lidMaterial = SimpleMaterial(
                 color: UIColor(red: 0.91, green: 0.76, blue: 0.58, alpha: 1), isMetallic: false)
-            let sealMaterial = SimpleMaterial(
-                color: UIColor(red: 0.86, green: 0.34, blue: 0.32, alpha: 1), isMetallic: true)
 
             let body = ModelEntity(
                 mesh: .generateBox(size: SIMD3<Float>(0.22, 0.12, 0.18)),
@@ -276,18 +402,10 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             lid.name = "Lid"
             lid.position = SIMD3<Float>(0, 0.012, 0.10)
 
-            let seal = ModelEntity(
-                mesh: .generateSphere(radius: 0.015),
-                materials: [sealMaterial]
-            )
-            seal.name = "Seal"
-            seal.position = SIMD3<Float>(0, 0.016, 0.092)
-
             if let coverPanel = makeCoverPanel() {
                 lid.addChild(coverPanel)
             }
 
-            lid.addChild(seal)
             lidPivot.addChild(lid)
             body.addChild(lidPivot)
             body.generateCollisionShapes(recursive: true)
@@ -296,8 +414,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             return PlacedCapsuleEntities(
                 sceneEntity: body,
                 interactiveRoot: body,
-                lidPivot: lidPivot,
-                seal: seal
+                lidPivot: lidPivot
             )
         }
 
@@ -341,17 +458,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
                     relativeTo: capsuleEntity,
                     duration: 0.55,
                     timingFunction: .easeInOut
-                )
-            }
-
-            if let sealEntity, let parentEntity = sealEntity.parent {
-                var sealTransform = sealEntity.transform
-                sealTransform.scale = SIMD3<Float>(repeating: 0.001)
-                sealEntity.move(
-                    to: sealTransform,
-                    relativeTo: parentEntity,
-                    duration: 0.18,
-                    timingFunction: .easeIn
                 )
             }
 
