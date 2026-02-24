@@ -49,40 +49,57 @@ class CapsuleLocationManager: NSObject {
     }
 }
 
-extension CapsuleLocationManager: @MainActor CLLocationManagerDelegate {
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        switch manager.authorizationStatus {
-        case .authorizedAlways, .authorizedWhenInUse:
-            manager.requestLocation()
-        case .denied, .restricted:
-            isRequestingLocation = false
-            errorMessage = "Allow location access to bury this capsule here."
-        case .notDetermined:
-            break
-        @unknown default:
-            isRequestingLocation = false
-            errorMessage = "This device reported an unknown location permission state."
+extension CapsuleLocationManager: CLLocationManagerDelegate {
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let authorizationStatus = manager.authorizationStatus
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+
+            switch authorizationStatus {
+            case .authorizedAlways, .authorizedWhenInUse:
+                self.manager.requestLocation()
+            case .denied, .restricted:
+                isRequestingLocation = false
+                errorMessage = "Allow location access to bury this capsule here."
+            case .notDetermined:
+                break
+            @unknown default:
+                isRequestingLocation = false
+                errorMessage = "This device reported an unknown location permission state."
+            }
         }
     }
 
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    nonisolated func locationManager(
+        _ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]
+    ) {
         guard let location = locations.last else {
-            isRequestingLocation = false
-            errorMessage = "Unable to capture your current location."
+            Task { @MainActor [weak self] in
+                self?.isRequestingLocation = false
+                self?.errorMessage = "Unable to capture your current location."
+            }
             return
         }
 
-        capturedLocation = CapsuleBurialLocation(
-            latitude: location.coordinate.latitude,
-            longitude: location.coordinate.longitude,
-            displayName: TimeCapsule.formattedCoordinates(for: location.coordinate)
+        let coordinate = location.coordinate
+        let capturedLocation = CapsuleBurialLocation(
+            latitude: coordinate.latitude,
+            longitude: coordinate.longitude,
+            displayName: TimeCapsule.formattedCoordinates(for: coordinate)
         )
-        errorMessage = nil
-        isRequestingLocation = false
+
+        Task { @MainActor [weak self] in
+            self?.capturedLocation = capturedLocation
+            self?.errorMessage = nil
+            self?.isRequestingLocation = false
+        }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        isRequestingLocation = false
-        errorMessage = "Unable to capture your current location."
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor [weak self] in
+            self?.isRequestingLocation = false
+            self?.errorMessage = "Unable to capture your current location."
+        }
     }
 }

@@ -86,8 +86,10 @@ final class AudioPlaybackController: NSObject {
     }
 }
 
-extension AudioPlaybackController: @MainActor AVAudioPlayerDelegate {
-    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        stopPlayback()
+extension AudioPlaybackController: AVAudioPlayerDelegate {
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            self?.stopPlayback()
+        }
     }
 }
