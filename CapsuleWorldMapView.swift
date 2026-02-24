@@ -135,7 +135,7 @@ struct CapsuleWorldMapView: View {
 
 private struct BuriedCapsuleGroup: Identifiable {
     struct Key: Hashable {
-        private static let bucketSizeInMeters: CLLocationDistance = 30
+        private static let bucketSizeInMeters: CLLocationDistance = 100
 
         let xBucket: Int
         let yBucket: Int
@@ -290,7 +290,9 @@ private struct CapsuleMapOfflinePreview: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [EpochPalette.peach.opacity(0.9), EpochPalette.coral.opacity(0.82)],
+                            colors: [
+                                EpochPalette.peach.opacity(0.9), EpochPalette.coral.opacity(0.82),
+                            ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -313,7 +315,8 @@ private struct CapsuleMapOfflinePreview: View {
                     .lineLimit(3)
 
                 Label(
-                    group.capsules.count == 1 ? "1 capsule pinned here" : "\(group.capsules.count) capsules pinned here",
+                    group.capsules.count == 1
+                        ? "1 capsule pinned here" : "\(group.capsules.count) capsules pinned here",
                     systemImage: "shippingbox.fill"
                 )
                 .font(.caption.weight(.semibold))

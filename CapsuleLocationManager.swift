@@ -26,12 +26,6 @@ class CapsuleLocationManager: NSObject {
     func requestCurrentLocation() {
         errorMessage = nil
 
-        guard CLLocationManager.locationServicesEnabled() else {
-            isRequestingLocation = false
-            errorMessage = "Location Services are disabled."
-            return
-        }
-
         isRequestingLocation = true
 
         switch manager.authorizationStatus {

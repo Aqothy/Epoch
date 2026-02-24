@@ -1,3 +1,4 @@
+import ARKit
 import AVKit
 import SpriteKit
 import SwiftData
@@ -14,6 +15,7 @@ struct CapsuleDetailView: View {
     @State private var audioPlayback = AudioPlaybackController()
     @State private var isRevealed: Bool
     @State private var isOpeningSequence = false
+    @State private var isPresentingARExperience = false
     @State private var selectedPolaroid: CapsulePolaroidMemory?
 
     private let stickerImages: [UIImage]
@@ -32,6 +34,10 @@ struct CapsuleDetailView: View {
 
     private var isDateUnlocked: Bool {
         capsule.unlockDate <= Date()
+    }
+
+    private var isARSupported: Bool {
+        ARWorldTrackingConfiguration.isSupported
     }
 
     var body: some View {
@@ -68,6 +74,13 @@ struct CapsuleDetailView: View {
         }
         .navigationTitle(capsule.title)
         .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $isPresentingARExperience) {
+            CapsuleARExperienceView(
+                capsule: capsule,
+                isUnlocked: isDateUnlocked,
+                onCapsuleTapped: handleCapsuleTapFromAR
+            )
+        }
         .onDisappear {
             audioPlayback.stopPlayback()
         }
@@ -81,7 +94,7 @@ struct CapsuleDetailView: View {
                     coverImage: coverImage,
                     isDateUnlocked: isDateUnlocked
                 ) {
-                    beginOpeningSequence(previewOnly: !isDateUnlocked)
+                    beginPrimaryOpenExperience()
                 }
                 .frame(maxWidth: 680)
                 .padding(.horizontal, 16)
@@ -291,6 +304,25 @@ struct CapsuleDetailView: View {
             if !previewOnly {
                 revealCapsule()
             }
+        }
+    }
+
+    private func beginPrimaryOpenExperience() {
+        guard !isOpeningSequence, !isRevealed else { return }
+
+        if isARSupported {
+            isPresentingARExperience = true
+        } else {
+            beginOpeningSequence(previewOnly: !isDateUnlocked)
+        }
+    }
+
+    private func handleCapsuleTapFromAR() {
+        isPresentingARExperience = false
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            beginOpeningSequence(previewOnly: !isDateUnlocked)
         }
     }
 
@@ -664,9 +696,6 @@ private struct PolaroidFocusOverlay: View {
                     .frame(maxWidth: 360)
                     .matchedGeometryEffect(id: memory.id, in: namespace)
                     .shadow(color: Color.black.opacity(0.28), radius: 34, y: 20)
-
-                Button("Close", action: onClose)
-                    .buttonStyle(EpochSecondaryButtonStyle())
             }
             .padding(24)
             .transition(.opacity.combined(with: .scale(scale: 0.94)))

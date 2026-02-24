@@ -29,6 +29,14 @@ let package = Package(
                 .landscapeRight,
                 .landscapeLeft,
                 .portraitUpsideDown(.when(deviceFamilies: [.pad]))
+            ],
+            capabilities: [
+                .calendars(purposeString: "For accessing events"),
+                .camera(purposeString: "For taking photos"),
+                .locationWhenInUse(purposeString: "For getting burial location"),
+                .microphone(purposeString: "For accessing audio"),
+                .mediaLibrary(purposeString: "For importing voice recordings"),
+                .photoLibrary(purposeString: "For accessing photos")
             ]
         )
     ],
