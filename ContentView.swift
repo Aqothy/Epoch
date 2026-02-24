@@ -118,7 +118,7 @@ private struct CapsuleLibraryHero: View {
                             .foregroundStyle(.white.opacity(0.95))
                     }
                     .rotationEffect(.degrees(-7))
-                    .shadow(color: EpochPalette.coral.opacity(0.22), radius: 20, y: 14)
+                    .shadow(color: Color.black.opacity(0.08), radius: 8, y: 4)
                 }
 
                 Text(
@@ -283,7 +283,7 @@ private struct CapsuleRowCoverThumbnail: View {
             .frame(width: 96, height: 116)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        .shadow(color: EpochPalette.coral.opacity(0.18), radius: 18, y: 12)
+        .shadow(color: Color.black.opacity(0.06), radius: 8, y: 4)
         .onChange(of: capsule.coverImageData) { _, newValue in
             coverImage = newValue.flatMap(UIImage.init(data:))
         }

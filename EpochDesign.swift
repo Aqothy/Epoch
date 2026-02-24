@@ -26,31 +26,24 @@ enum EpochHaptics {
 
 struct EpochMeshBackground: View {
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [EpochPalette.cream, Color.white, EpochPalette.peach.opacity(0.72)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-
-            Circle()
-                .fill(EpochPalette.rose.opacity(0.26))
-                .frame(width: 320, height: 320)
-                .blur(radius: 36)
-                .offset(x: 110, y: -220)
-
-            Circle()
-                .fill(EpochPalette.coral.opacity(0.24))
-                .frame(width: 260, height: 260)
-                .blur(radius: 32)
-                .offset(x: -150, y: -40)
-
-            Circle()
-                .fill(EpochPalette.peach.opacity(0.34))
-                .frame(width: 280, height: 280)
-                .blur(radius: 34)
-                .offset(x: 0, y: 280)
-        }
+        MeshGradient(
+            width: 3,
+            height: 3,
+            points: [
+                .init(0.0, 0.0), .init(0.48, 0.08), .init(1.0, 0.0),
+                .init(0.0, 0.45), .init(0.56, 0.52), .init(1.0, 0.42),
+                .init(0.0, 1.0), .init(0.42, 0.94), .init(1.0, 1.0),
+            ],
+            colors: [
+                EpochPalette.cream, Color.white, EpochPalette.peach.opacity(0.82),
+                EpochPalette.peach.opacity(0.52), EpochPalette.rose.opacity(0.26),
+                EpochPalette.coral.opacity(0.24),
+                Color.white, EpochPalette.peach.opacity(0.34), EpochPalette.cream,
+            ],
+            background: EpochPalette.cream,
+            smoothsColors: true,
+            colorSpace: .perceptual
+        )
     }
 }
 
@@ -69,26 +62,13 @@ struct EpochCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Color.white.opacity(0.72))
+                    .fill(Color.white.opacity(0.94))
                     .overlay {
                         RoundedRectangle(cornerRadius: 30, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 30, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0.12), Color.clear,
-                                        EpochPalette.peach.opacity(0.08),
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                            .strokeBorder(EpochPalette.peach.opacity(0.24), lineWidth: 1)
                     }
             )
-            .shadow(color: EpochPalette.coral.opacity(0.14), radius: 24, y: 16)
+            .shadow(color: Color.black.opacity(0.05), radius: 10, y: 4)
     }
 }
 
@@ -199,7 +179,7 @@ struct StickyNoteCard<Content: View>: View {
                     }
             )
             .rotationEffect(.degrees(-0.6))
-            .shadow(color: Color.black.opacity(0.08), radius: 14, y: 10)
+            .shadow(color: Color.black.opacity(0.05), radius: 6, y: 3)
     }
 }
 
@@ -233,8 +213,8 @@ struct PolaroidFrame: View {
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(
-            color: Color.black.opacity(isFocused ? 0.24 : 0.12), radius: isFocused ? 28 : 16,
-            y: isFocused ? 18 : 12
+            color: Color.black.opacity(isFocused ? 0.16 : 0.08), radius: isFocused ? 16 : 8,
+            y: isFocused ? 10 : 5
         )
     }
 }

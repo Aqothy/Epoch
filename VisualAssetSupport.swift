@@ -158,33 +158,54 @@ struct EpochVideoPlayer: View {
     let url: URL
     var durationLabel: String? = nil
 
-    @State private var player: AVPlayer
-
-    init(url: URL, durationLabel: String? = nil) {
-        self.url = url
-        self.durationLabel = durationLabel
-        _player = State(initialValue: AVPlayer(url: url))
-    }
+    @State private var player: AVPlayer?
+    @State private var loadedURL: URL?
 
     var body: some View {
-        VideoPlayer(player: player)
-            .aspectRatio(16 / 10, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if let durationLabel {
-                    Text(durationLabel)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.68))
-                        .clipShape(Capsule())
-                        .padding(12)
-                }
+        Group {
+            if let player {
+                VideoPlayer(player: player)
+            } else {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [EpochPalette.peach, EpochPalette.coral.opacity(0.82)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay {
+                        Image(systemName: "video.fill")
+                            .font(.system(size: 28, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.92))
+                    }
             }
-            .onDisappear {
-                player.pause()
+        }
+        .aspectRatio(16 / 10, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            if let durationLabel {
+                Text(durationLabel)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.68))
+                    .clipShape(Capsule())
+                    .padding(12)
             }
+        }
+        .task(id: url) {
+            guard loadedURL != url else { return }
+            player?.pause()
+            player = AVPlayer(url: url)
+            loadedURL = url
+        }
+        .onDisappear {
+            player?.pause()
+            player = nil
+            loadedURL = nil
+        }
     }
 }
 

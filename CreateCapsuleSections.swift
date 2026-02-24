@@ -454,6 +454,7 @@ struct CreateCapsuleVisualSection: View {
     let polaroids: [ProcessedVisualAsset]
     let stickers: [ProcessedVisualAsset]
     let videos: [DraftVideoMemory]
+    let onPreviewVideo: (DraftVideoMemory) -> Void
     let onUpdatePolaroidCaption: (UUID, String) -> Void
     let onRemovePolaroid: (Int) -> Void
     let onRemoveSticker: (Int) -> Void
@@ -556,7 +557,9 @@ struct CreateCapsuleVisualSection: View {
                                     .font(.system(.body, design: .serif))
                                     .padding(12)
                                     .background(Color.white.opacity(0.85))
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .clipShape(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    )
                                     .focused($focusedField, equals: .polaroidCaption(polaroid.id))
                                     .frame(width: 188)
 
@@ -585,7 +588,16 @@ struct CreateCapsuleVisualSection: View {
                         LazyVGrid(columns: videoColumns, alignment: .leading, spacing: 16) {
                             ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
                                 VStack(alignment: .leading, spacing: 12) {
-                                    EpochVideoPlayer(url: video.url, durationLabel: video.durationLabel)
+                                    Button {
+                                        EpochHaptics.tap()
+                                        onPreviewVideo(video)
+                                    } label: {
+                                        CreateCapsuleVideoPreviewCard(
+                                            previewImage: video.previewImage,
+                                            durationLabel: video.durationLabel
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
 
                                     Button("Remove") {
                                         EpochHaptics.tap()
@@ -638,6 +650,50 @@ struct CreateCapsuleVisualSection: View {
                     }
                 }
             }
+        }
+    }
+}
+
+private struct CreateCapsuleVideoPreviewCard: View {
+    let previewImage: UIImage
+    let durationLabel: String
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Image(uiImage: previewImage)
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity)
+                .aspectRatio(16 / 10, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+            LinearGradient(
+                colors: [Color.black.opacity(0.72), Color.black.opacity(0.05)],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+            HStack {
+                Label("Preview", systemImage: "play.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.58))
+                    .clipShape(Capsule())
+
+                Spacer(minLength: 12)
+
+                Text(durationLabel)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.58))
+                    .clipShape(Capsule())
+            }
+            .padding(14)
         }
     }
 }

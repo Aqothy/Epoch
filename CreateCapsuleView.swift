@@ -47,6 +47,7 @@ struct CreateCapsuleView: View {
     @State private var hasRequestedInitialLocation = false
     @State private var isSealingCapsule = false
     @State private var hasSavedCapsule = false
+    @State private var previewedVideo: DraftVideoMemory?
     @FocusState private var focusedField: CapsuleComposerField?
 
     private var isProcessingMedia: Bool {
@@ -102,7 +103,7 @@ struct CreateCapsuleView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 10) {
                     if !canSave {
                         Text(saveHint)
@@ -119,7 +120,15 @@ struct CreateCapsuleView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 18)
-                .background(.ultraThinMaterial)
+                .background(
+                    Color.white.opacity(0.94)
+                        .overlay(alignment: .top) {
+                            Rectangle()
+                                .fill(EpochPalette.peach.opacity(0.22))
+                                .frame(height: 1)
+                        }
+                        .ignoresSafeArea(edges: .bottom)
+                )
             }
             .overlay {
                 ZStack {
@@ -166,6 +175,15 @@ struct CreateCapsuleView: View {
                         draft.visionBoard = updatedBoard
                     }
                 }
+            }
+            .sheet(item: $previewedVideo) { video in
+                NavigationStack {
+                    EpochVideoPlayer(url: video.url, durationLabel: video.durationLabel)
+                        .padding(20)
+                        .navigationTitle("Video Preview")
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+                .presentationDetents([.medium, .large])
             }
             .fileImporter(
                 isPresented: $isImportingVoiceMemo,
@@ -310,6 +328,7 @@ struct CreateCapsuleView: View {
             polaroids: draft.polaroids,
             stickers: draft.stickers,
             videos: draft.videoMemories,
+            onPreviewVideo: { previewedVideo = $0 },
             onUpdatePolaroidCaption: updatePolaroidCaption,
             onRemovePolaroid: removePolaroid,
             onRemoveSticker: removeSticker,
