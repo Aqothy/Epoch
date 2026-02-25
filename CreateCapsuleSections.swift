@@ -44,13 +44,11 @@ struct CreateCapsuleHeroCard: View {
 
                     ZStack {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [EpochPalette.peach, EpochPalette.coral],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                            .fill(Color.clear)
+                            .overlay {
+                                EpochCoralMeshFill()
+                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            }
                             .frame(width: 76, height: 92)
 
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -331,20 +329,13 @@ struct CreateCapsuleAudioSection: View {
                 HStack(spacing: 16) {
                     ZStack {
                         Circle()
-                            .fill(
-                                RadialGradient(
-                                    colors: [
-                                        isRecording
-                                            ? EpochPalette.rose.opacity(0.9) : EpochPalette.peach,
-                                        isRecording
-                                            ? EpochPalette.coral.opacity(0.45)
-                                            : EpochPalette.coral.opacity(0.25),
-                                    ],
-                                    center: .center,
-                                    startRadius: 10,
-                                    endRadius: 64
-                                )
-                            )
+                            .fill(Color.clear)
+                            .overlay {
+                                EpochCoralMeshFill()
+                                    .saturation(isRecording ? 1.1 : 0.88)
+                                    .brightness(isRecording ? 0 : 0.03)
+                                    .clipShape(Circle())
+                            }
                             .frame(width: 92, height: 92)
 
                         Image(systemName: isRecording ? "mic.fill" : "mic")
@@ -544,7 +535,7 @@ struct CreateCapsuleVisualSection: View {
                                         image: polaroid.previewImage,
                                         caption: polaroid.caption
                                     )
-                                    .frame(width: 188)
+                                    .frame(width: 220)
 
                                     TextField(
                                         "Caption this memory...",
@@ -561,7 +552,7 @@ struct CreateCapsuleVisualSection: View {
                                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                                     )
                                     .focused($focusedField, equals: .polaroidCaption(polaroid.id))
-                                    .frame(width: 188)
+                                    .frame(width: 220)
 
                                     Button("Remove") {
                                         EpochHaptics.tap()
@@ -571,11 +562,12 @@ struct CreateCapsuleVisualSection: View {
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(EpochPalette.rose)
                                 }
-                                .frame(width: 188)
+                                .frame(width: 220)
                             }
                         }
                         .padding(.vertical, 6)
-                        .padding(.horizontal, 2)
+                        .padding(.leading, 20)
+                        .padding(.trailing, 4)
                     }
                 }
 
@@ -667,12 +659,8 @@ private struct CreateCapsuleVideoPreviewCard: View {
                 .aspectRatio(16 / 10, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
 
-            LinearGradient(
-                colors: [Color.black.opacity(0.72), Color.black.opacity(0.05)],
-                startPoint: .bottom,
-                endPoint: .top
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            EpochShadeMeshFill()
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
 
             HStack {
                 Label("Preview", systemImage: "play.fill")
@@ -747,15 +735,13 @@ struct CreateCapsuleVisionBoardSection: View {
                     Button(action: onEditVisionBoard) {
                         HStack(alignment: .center, spacing: 16) {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            EpochPalette.peach.opacity(0.9), EpochPalette.cream,
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
+                                .fill(Color.clear)
+                                .overlay {
+                                    EpochPaperMeshFill()
+                                        .clipShape(
+                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        )
+                                }
                                 .frame(width: 84, height: 84)
                                 .overlay(
                                     Image(
