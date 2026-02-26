@@ -935,14 +935,13 @@ private enum VisionBoardRenderer {
 
     private static func drawBackground(in context: CGContext, size: CGSize) {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let colors =
-            [
-                UIColor(red: 0.98, green: 0.95, blue: 0.90, alpha: 1).cgColor,
-                UIColor(red: 0.96, green: 0.91, blue: 0.84, alpha: 1).cgColor,
-            ] as CFArray
-        let locations: [CGFloat] = [0, 1]
+        let colors = EpochCoralGradient.uiColors.map(\.cgColor) as CFArray
         guard
-            let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: locations)
+            let gradient = CGGradient(
+                colorsSpace: colorSpace,
+                colors: colors,
+                locations: EpochCoralGradient.locations
+            )
         else {
             context.setFillColor(UIColor.systemBackground.cgColor)
             context.fill(CGRect(origin: .zero, size: size))

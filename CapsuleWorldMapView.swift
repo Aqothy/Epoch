@@ -453,13 +453,13 @@ private struct CapsuleMapRowThumbnail: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(Color.clear)
                         .overlay {
-                            EpochPaperMeshFill()
+                            EpochCoralMeshFill()
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
 
                     Image(systemName: capsule.isOpened ? "shippingbox.fill" : "lock.circle.fill")
                         .font(.title3)
-                        .foregroundStyle(capsule.isOpened ? .green : .orange)
+                        .foregroundStyle(Color.white.opacity(0.96))
                 }
             }
         }

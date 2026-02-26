@@ -42,15 +42,25 @@ struct EpochMeshBackground: View {
 struct EpochCoralMeshFill: View {
     var body: some View {
         LinearGradient(
-            stops: [
-                .init(color: EpochPalette.peach, location: 0),
-                .init(color: EpochPalette.coral.opacity(0.9), location: 0.5),
-                .init(color: EpochPalette.rose.opacity(0.8), location: 1),
-            ],
+            stops: Array(
+                zip(EpochCoralGradient.uiColors, EpochCoralGradient.locations).map { color, location in
+                    Gradient.Stop(color: Color(uiColor: color), location: location)
+                }
+            ),
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
     }
+}
+
+enum EpochCoralGradient {
+    static let uiColors: [UIColor] = [
+        UIColor(red: 253.0 / 255.0, green: 195.0 / 255.0, blue: 161.0 / 255.0, alpha: 1),
+        UIColor(red: 251.0 / 255.0, green: 155.0 / 255.0, blue: 143.0 / 255.0, alpha: 0.9),
+        UIColor(red: 245.0 / 255.0, green: 119.0 / 255.0, blue: 153.0 / 255.0, alpha: 0.8),
+    ]
+
+    static let locations: [CGFloat] = [0, 0.5, 1]
 }
 
 struct EpochPaperMeshFill: View {

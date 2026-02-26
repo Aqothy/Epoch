@@ -737,7 +737,7 @@ struct CreateCapsuleVisionBoardSection: View {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .fill(Color.clear)
                                 .overlay {
-                                    EpochPaperMeshFill()
+                                    EpochCoralMeshFill()
                                         .clipShape(
                                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                         )
@@ -749,7 +749,7 @@ struct CreateCapsuleVisionBoardSection: View {
                                             ? "paintpalette.fill" : "shippingbox.circle.fill"
                                     )
                                     .font(.system(size: 26, weight: .bold))
-                                    .foregroundStyle(EpochPalette.rose)
+                                    .foregroundStyle(Color.white.opacity(0.96))
                                 )
 
                             VStack(alignment: .leading, spacing: 6) {

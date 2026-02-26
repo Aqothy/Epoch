@@ -237,6 +237,7 @@ struct CreateCapsuleView: View {
                 HStack(alignment: .top, spacing: 20) {
                     LazyVStack(spacing: 20) {
                         heroSection
+                        visionBoardSection
                         notesSection
                         visualsSection
                     }
@@ -246,19 +247,18 @@ struct CreateCapsuleView: View {
                         eventSection
                         locationSection
                         audioSection
-                        visionBoardSection
                     }
                     .frame(maxWidth: 540)
                 }
             } else {
                 LazyVStack(spacing: 20) {
                     heroSection
+                    visionBoardSection
                     notesSection
                     eventSection
                     locationSection
                     audioSection
                     visualsSection
-                    visionBoardSection
                 }
             }
         }
