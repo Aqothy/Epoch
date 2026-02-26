@@ -293,69 +293,6 @@ struct PolaroidFrame: View {
     }
 }
 
-struct LightBurstView: View {
-    @State private var animate = false
-
-    var body: some View {
-        ZStack {
-            ForEach(0..<10, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 999, style: .continuous)
-                    .fill(Color.white.opacity(0.88))
-                    .frame(width: 6, height: animate ? 180 : 40)
-                    .rotationEffect(.degrees(Double(index) * 18))
-                    .scaleEffect(animate ? 1 : 0.35, anchor: .bottom)
-                    .opacity(animate ? 0.85 : 0)
-            }
-        }
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.1)) {
-                animate = true
-            }
-        }
-    }
-}
-
-struct FloatingConfettiView: View {
-    @State private var animate = false
-
-    var body: some View {
-        ZStack {
-            ForEach(0..<14, id: \.self) { index in
-                Circle()
-                    .fill(
-                        index.isMultiple(of: 2)
-                            ? EpochPalette.rose.opacity(0.8) : EpochPalette.peach.opacity(0.9)
-                    )
-                    .frame(
-                        width: index.isMultiple(of: 3) ? 10 : 6,
-                        height: index.isMultiple(of: 3) ? 10 : 6
-                    )
-                    .offset(
-                        x: animate ? xOffset(for: index) : 0, y: animate ? yOffset(for: index) : 0
-                    )
-                    .opacity(animate ? 0 : 0.95)
-            }
-        }
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.3)) {
-                animate = true
-            }
-        }
-    }
-
-    private func xOffset(for index: Int) -> CGFloat {
-        let values: [CGFloat] = [-120, -86, -46, -18, 24, 48, 76, 112, -104, -62, 16, 56, 98, -12]
-        return values[index]
-    }
-
-    private func yOffset(for index: Int) -> CGFloat {
-        let values: [CGFloat] = [
-            -84, -122, -134, -152, -144, -110, -128, -86, 18, 26, 32, 24, 18, 40,
-        ]
-        return values[index]
-    }
-}
-
 struct CardboardBoxSurface: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 30, style: .continuous)

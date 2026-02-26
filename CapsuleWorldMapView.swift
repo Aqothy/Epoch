@@ -58,12 +58,7 @@ struct CapsuleWorldMapView: View {
                 }
 
                 if buriedCapsuleGroups.isEmpty {
-                    ContentUnavailableView(
-                        "No Buried Capsules Yet",
-                        systemImage: "globe.americas",
-                        description: Text(
-                            "Create a capsule with a burial location to drop pins here.")
-                    )
+                    BuriedCapsulesEmptyState()
                     .padding()
                 }
             }
@@ -176,6 +171,42 @@ struct CapsuleWorldMapView: View {
         )
 
         cameraPosition = .region(MKCoordinateRegion(center: center, span: span))
+    }
+}
+
+private struct BuriedCapsulesEmptyState: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            moleArtwork
+            copyBlock
+        }
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var moleArtwork: some View {
+        Image("mole")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 168, height: 168)
+            .shadow(color: Color.black.opacity(0.08), radius: 16, y: 8)
+    }
+
+    private var copyBlock: some View {
+        VStack(spacing: 10) {
+            Text("No Buried Capsules Yet")
+                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .foregroundStyle(EpochPalette.ink)
+                .multilineTextAlignment(.center)
+
+            Text(
+                "The mole is still waiting for its first delivery. Create a capsule with a burial location to drop the first pin here."
+            )
+            .font(.system(.body, design: .rounded))
+            .foregroundStyle(EpochPalette.cocoa)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

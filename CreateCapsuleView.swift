@@ -376,7 +376,12 @@ struct CreateCapsuleView: View {
             try modelContext.save()
             hasSavedCapsule = true
             EpochHaptics.celebrate()
-            dismiss()
+            Task {
+                try? await Task.sleep(for: .milliseconds(1500))
+                await MainActor.run {
+                    dismiss()
+                }
+            }
         } catch {
             modelContext.rollback()
             isSealingCapsule = false
