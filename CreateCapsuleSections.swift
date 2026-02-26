@@ -35,7 +35,7 @@ struct CreateCapsuleHeroCard: View {
                             .tracking(2)
                             .foregroundStyle(EpochPalette.rose)
 
-                        Text("Build a future you will want to open")
+                        Text("Draft a gift for tomorrow")
                             .font(.system(size: 28, weight: .bold, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
                     }
@@ -47,7 +47,8 @@ struct CreateCapsuleHeroCard: View {
                             .fill(Color.clear)
                             .overlay {
                                 EpochCoralMeshFill()
-                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                    .clipShape(
+                                        RoundedRectangle(cornerRadius: 22, style: .continuous))
                             }
                             .frame(width: 76, height: 92)
 
@@ -71,7 +72,7 @@ struct CreateCapsuleHeroCard: View {
                         .focused($focusedField, equals: .title)
 
                     TextField(
-                        "Describe the feeling, the era, or why this capsule matters...",
+                        "What's the vibe of this chapter of your life?",
                         text: $description, axis: .vertical
                     )
                     .font(.system(.body, design: .rounded))
@@ -117,8 +118,8 @@ struct CreateCapsuleNotesSection: View {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
                     eyebrow: "Notes",
-                    title: "Tell your future self something",
-                    detail: "Each thought gets its own note card."
+                    title: "Leave a message for later",
+                    detail: "Jot down your thoughts, predictions, or inside jokes."
                 )
 
                 ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
@@ -194,8 +195,8 @@ struct CreateCapsuleEventSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 EpochSectionHeader(
                     eyebrow: "Context",
-                    title: "Anchor it to a moment",
-                    detail: "Attach a calendar event — a concert, a birthday, a headline."
+                    title: "Tie it to a specific moment",
+                    detail: "Link this capsule to a concert, a birthday, or a big milestone."
                 )
 
                 Button(action: onPickEvent) {
@@ -242,9 +243,9 @@ struct CreateCapsuleLocationSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 EpochSectionHeader(
                     eyebrow: "Burial",
-                    title: "Digitally buried where you create it",
+                    title: "Bury it right where you stand",
                     detail:
-                        "Location is automatic here so every capsule feels like it belongs to a real place."
+                        "The capsule will be locked to this exact geographic spot."
                 )
 
                 HStack(alignment: .top, spacing: 14) {
@@ -302,7 +303,7 @@ struct CreateCapsuleLocationSection: View {
             return "Try again after allowing location access."
         }
         return
-            "This keeps the experience immediate instead of turning it into another settings decision."
+            "We handle the coordinates so you can focus on the memories."
     }
 }
 
@@ -321,9 +322,9 @@ struct CreateCapsuleAudioSection: View {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
                     eyebrow: "Voice",
-                    title: "Capture the tone of the moment",
+                    title: "Let them hear your voice",
                     detail:
-                        "A future version of you will care about your voice more than perfect wording."
+                        "Nothing brings back a memory quite like the sound of your voice."
                 )
 
                 HStack(spacing: 16) {
@@ -477,8 +478,8 @@ struct CreateCapsuleVisualSection: View {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
                     eyebrow: "Memories",
-                    title: "Make it feel real",
-                    detail: "Add polaroids, stickers, and video clips."
+                    title: "Pack the visual evidence",
+                    detail: "Toss in some photos, silly stickers, and videos."
                 )
 
                 ViewThatFits(in: .horizontal) {

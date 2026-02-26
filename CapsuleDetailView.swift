@@ -102,161 +102,175 @@ struct CapsuleDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 CapsuleRevealHero(capsule: capsule, coverImage: coverImage)
-                if !capsule.audioPaths.isEmpty {
-                    EpochCard {
-                        VStack(alignment: .leading, spacing: 14) {
-                            EpochSectionHeader(
-                                eyebrow: "Voice",
-                                title: "Hear the version of you that buried this",
-                                detail:
-                                    "Playback stays intentional. Nothing auto-plays over the reveal."
-                            )
 
-                            ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) {
-                                index, url in
-                                VoiceMemoRow(
-                                    index: index,
-                                    url: url,
-                                    isPlaying: audioPlayback.activeURL == url
-                                        && audioPlayback.isPlaying,
-                                    isPaused: audioPlayback.activeURL == url
-                                        && audioPlayback.isPaused,
-                                    onTogglePlayback: {
-                                        EpochHaptics.tap()
-                                        audioPlayback.togglePlayback(for: url)
-                                    },
-                                    onRestartPlayback: {
-                                        EpochHaptics.tap()
-                                        audioPlayback.restartPlayback(for: url)
-                                    }
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 360), spacing: 20, alignment: .top)],
+                    alignment: .center, spacing: 20
+                ) {
+                    if !capsule.audioPaths.isEmpty {
+                        EpochCard {
+                            VStack(alignment: .leading, spacing: 14) {
+                                EpochSectionHeader(
+                                    eyebrow: "Voice Memos",
+                                    title: "Echoes from the past",
+                                    detail:
+                                        "Hit play to hear exactly how it sounded back then."
                                 )
-                            }
-                        }
-                    }
-                }
 
-                if !capsule.textNotes.isEmpty {
-                    EpochCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            EpochSectionHeader(
-                                eyebrow: "Notes",
-                                title: "Little paper feelings",
-                                detail: "Square paper notes feel more tactile than a plain list."
-                            )
-
-                            ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) {
-                                index, note in
-                                StickyNoteCard(
-                                    tint: index.isMultiple(of: 2)
-                                        ? EpochPalette.cream : EpochPalette.peach.opacity(0.8)
-                                ) {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        Text("Note \(index + 1)")
-                                            .font(.system(.headline, design: .serif))
-                                            .foregroundStyle(EpochPalette.ink)
-
-                                        Text(note)
-                                            .font(.system(size: 18, weight: .medium, design: .serif))
-                                            .foregroundStyle(EpochPalette.ink.opacity(0.88))
-                                            .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) {
+                                    index, url in
+                                    VoiceMemoRow(
+                                        index: index,
+                                        url: url,
+                                        isPlaying: audioPlayback.activeURL == url
+                                            && audioPlayback.isPlaying,
+                                        isPaused: audioPlayback.activeURL == url
+                                            && audioPlayback.isPaused,
+                                        onTogglePlayback: {
+                                            EpochHaptics.tap()
+                                            audioPlayback.togglePlayback(for: url)
+                                        },
+                                        onRestartPlayback: {
+                                            EpochHaptics.tap()
+                                            audioPlayback.restartPlayback(for: url)
+                                        }
+                                    )
                                 }
                             }
                         }
                     }
-                }
 
-                if let eventTitle = capsule.eventTitle ?? capsule.eventSummary {
-                    CapsuleEventStoryCard(
-                        title: eventTitle,
-                        summary: capsule.eventSummary,
-                        unlockDate: capsule.unlockDate
-                    )
-                }
+                    if !capsule.textNotes.isEmpty {
+                        EpochCard {
+                            VStack(alignment: .leading, spacing: 16) {
+                                EpochSectionHeader(
+                                    eyebrow: "Jotted Thoughts",
+                                    title: "Paper fragments of your mind",
+                                    detail:
+                                        "Because your future self definitely wants to know what you were thinking."
+                                )
 
-                if !videoMemories.isEmpty {
-                    EpochCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            EpochSectionHeader(
-                                eyebrow: "Videos",
-                                title: "Motion memories stay separate from the polaroids",
-                                detail: "Play them when you want. They do not auto-start."
-                            )
+                                ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) {
+                                    index, note in
+                                    StickyNoteCard(
+                                        tint: index.isMultiple(of: 2)
+                                            ? EpochPalette.cream : EpochPalette.peach.opacity(0.8)
+                                    ) {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text("Note \(index + 1)")
+                                                .font(.system(.headline, design: .serif))
+                                                .foregroundStyle(EpochPalette.ink)
 
-                            LazyVStack(spacing: 18) {
-                                ForEach(videoMemories) { memory in
-                                    CapsuleVideoMemoryCard(memory: memory)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if !polaroidMemories.isEmpty {
-                    EpochCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            EpochSectionHeader(
-                                eyebrow: "Polaroids",
-                                title: "Polaroids from the capsule",
-                                detail: "They stay on the same shelf-style scale as the rest of the reveal."
-                            )
-
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(alignment: .top, spacing: 18) {
-                                    ForEach(polaroidMemories) { memory in
-                                        PolaroidFrame(
-                                            image: memory.image,
-                                            caption: memory.caption
-                                        )
-                                        .frame(width: 220)
+                                            Text(note)
+                                                .font(
+                                                    .system(
+                                                        size: 18, weight: .medium, design: .serif)
+                                                )
+                                                .foregroundStyle(EpochPalette.ink.opacity(0.88))
+                                                .frame(
+                                                    maxWidth: .infinity, minHeight: 120,
+                                                    alignment: .topLeading)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     }
                                 }
-                                .padding(.vertical, 14)
-                                .padding(.horizontal, 16)
                             }
                         }
                     }
-                }
 
-                if !stickerImages.isEmpty {
-                    EpochCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            EpochSectionHeader(
-                                eyebrow: "Stickers",
-                                title: "The little decorations you packed in",
-                                detail:
-                                    "Stickers live in their own section instead of mixing into the polaroids."
-                            )
+                    if let eventTitle = capsule.eventTitle ?? capsule.eventSummary {
+                        CapsuleEventStoryCard(
+                            title: eventTitle,
+                            summary: capsule.eventSummary,
+                            unlockDate: capsule.unlockDate
+                        )
+                    }
 
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 14) {
-                                    ForEach(Array(stickerImages.enumerated()), id: \.offset) {
-                                        index, image in
-                                        Image(uiImage: image)
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 96, height: 96)
-                                            .padding(10)
-                                            .background(Color.white.opacity(0.84))
-                                            .clipShape(
-                                                RoundedRectangle(
-                                                    cornerRadius: 22, style: .continuous)
+                    if !videoMemories.isEmpty {
+                        EpochCard {
+                            VStack(alignment: .leading, spacing: 16) {
+                                EpochSectionHeader(
+                                    eyebrow: "Moving Pictures",
+                                    title: "Moments in motion",
+                                    detail: "Re-live the scene exactly as it happened."
+                                )
+
+                                LazyVStack(spacing: 18) {
+                                    ForEach(videoMemories) { memory in
+                                        CapsuleVideoMemoryCard(memory: memory)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if !polaroidMemories.isEmpty {
+                        EpochCard {
+                            VStack(alignment: .leading, spacing: 16) {
+                                EpochSectionHeader(
+                                    eyebrow: "Snapshots",
+                                    title: "Frozen in time",
+                                    detail: "Flick through these tiny windows into your history."
+                                )
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(alignment: .top, spacing: 18) {
+                                        ForEach(polaroidMemories) { memory in
+                                            PolaroidFrame(
+                                                image: memory.image,
+                                                caption: memory.caption
                                             )
-                                            .rotationEffect(
-                                                index.isMultiple(of: 2) ? .degrees(-6) : .degrees(6)
-                                            )
-                                            .shadow(
-                                                color: Color.black.opacity(0.08), radius: 12, y: 8)
+                                            .frame(width: 220)
+                                        }
                                     }
+                                    .padding(.vertical, 14)
+                                    .padding(.horizontal, 16)
                                 }
-                                .padding(.vertical, 8)
+                            }
+                        }
+                    }
+
+                    if !stickerImages.isEmpty {
+                        EpochCard {
+                            VStack(alignment: .leading, spacing: 16) {
+                                EpochSectionHeader(
+                                    eyebrow: "Stickers & Scraps",
+                                    title: "A dash of personality",
+                                    detail:
+                                        "The little scraps and badges you used to decorate this memory."
+                                )
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 14) {
+                                        ForEach(Array(stickerImages.enumerated()), id: \.offset) {
+                                            index, image in
+                                            Image(uiImage: image)
+                                                .resizable()
+                                                .scaledToFit()
+                                                .frame(width: 96, height: 96)
+                                                .padding(10)
+                                                .background(Color.white.opacity(0.84))
+                                                .clipShape(
+                                                    RoundedRectangle(
+                                                        cornerRadius: 22, style: .continuous)
+                                                )
+                                                .rotationEffect(
+                                                    index.isMultiple(of: 2)
+                                                        ? .degrees(-6) : .degrees(6)
+                                                )
+                                                .shadow(
+                                                    color: Color.black.opacity(0.08), radius: 12,
+                                                    y: 8)
+                                        }
+                                    }
+                                    .padding(.vertical, 8)
+                                }
                             }
                         }
                     }
                 }
             }
-            .frame(maxWidth: 980)
+            .frame(maxWidth: 1200)
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
@@ -303,11 +317,13 @@ private struct CapsuleVideoMemoryCard: View {
     @State private var durationLabel = ""
 
     var body: some View {
-        EpochVideoPlayer(url: memory.url, durationLabel: durationLabel.isEmpty ? nil : durationLabel)
-            .task(id: memory.url) {
-                let duration = await VideoMemorySupport.loadDuration(for: memory.url)
-                durationLabel = VideoMemorySupport.formattedDuration(duration)
-            }
+        EpochVideoPlayer(
+            url: memory.url, durationLabel: durationLabel.isEmpty ? nil : durationLabel
+        )
+        .task(id: memory.url) {
+            let duration = await VideoMemorySupport.loadDuration(for: memory.url)
+            durationLabel = VideoMemorySupport.formattedDuration(duration)
+        }
     }
 }
 
@@ -425,7 +441,6 @@ private struct CapsuleEventStoryCard: View {
         }
     }
 }
-
 
 private struct CapsuleMetaGrid: View {
     let capsule: TimeCapsule

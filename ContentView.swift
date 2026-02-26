@@ -100,7 +100,11 @@ private struct CapsuleLibraryView: View {
                         if capsules.isEmpty {
                             CapsuleEmptyState(onCreateCapsule: onCreateCapsule)
                         } else {
-                            Picker("Capsule filter", selection: $selectedFilter.animation(.spring(response: 0.3, dampingFraction: 0.8))) {
+                            Picker(
+                                "Capsule filter",
+                                selection: $selectedFilter.animation(
+                                    .spring(response: 0.3, dampingFraction: 0.8))
+                            ) {
                                 ForEach(CapsuleFilter.allCases, id: \.self) { filter in
                                     Text(filter.rawValue)
                                         .tag(filter)
@@ -110,38 +114,33 @@ private struct CapsuleLibraryView: View {
 
                             if filteredCapsules.isEmpty {
                                 VStack(spacing: 12) {
-                                    Image(systemName: selectedFilter == .unopened ? "lock.fill" : "shippingbox.fill")
-                                        .font(.system(size: 36))
-                                        .foregroundStyle(EpochPalette.rose.opacity(0.5))
-                                    Text(selectedFilter == .unopened ? "No sealed capsules" : "No opened capsules yet")
-                                        .font(.system(.body, design: .rounded))
-                                        .foregroundStyle(EpochPalette.cocoa)
+                                    Image(
+                                        systemName: selectedFilter == .unopened
+                                            ? "lock.fill" : "shippingbox.fill"
+                                    )
+                                    .font(.system(size: 36))
+                                    .foregroundStyle(EpochPalette.rose.opacity(0.5))
+                                    Text(
+                                        selectedFilter == .unopened
+                                            ? "No sealed capsules" : "No opened capsules yet"
+                                    )
+                                    .font(.system(.body, design: .rounded))
+                                    .foregroundStyle(EpochPalette.cocoa)
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 32)
                             } else {
-                                let leftCapsules = filteredCapsules.enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element)
-                                let rightCapsules = filteredCapsules.enumerated().filter { !$0.offset.isMultiple(of: 2) }.map(\.element)
-                                HStack(alignment: .top, spacing: 12) {
-                                    VStack(spacing: 12) {
-                                        ForEach(leftCapsules) { capsule in
-                                            Button {
-                                                handleCapsuleSelection(capsule)
-                                            } label: {
-                                                CapsuleRow(capsule: capsule)
-                                            }
-                                            .buttonStyle(.plain)
+                                LazyVGrid(
+                                    columns: [GridItem(.adaptive(minimum: 300), spacing: 16)],
+                                    spacing: 16
+                                ) {
+                                    ForEach(filteredCapsules) { capsule in
+                                        Button {
+                                            handleCapsuleSelection(capsule)
+                                        } label: {
+                                            CapsuleRow(capsule: capsule)
                                         }
-                                    }
-                                    VStack(spacing: 12) {
-                                        ForEach(rightCapsules) { capsule in
-                                            Button {
-                                                handleCapsuleSelection(capsule)
-                                            } label: {
-                                                CapsuleRow(capsule: capsule)
-                                            }
-                                            .buttonStyle(.plain)
-                                        }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
@@ -149,7 +148,6 @@ private struct CapsuleLibraryView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 18)
-                    .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -199,7 +197,8 @@ private struct CapsuleLibraryView: View {
 
     private func presentCapsule(_ capsule: TimeCapsule, launchAction: CapsuleDetailLaunchAction) {
         lockedCapsulePendingConfirmation = nil
-        selectedCapsuleTarget = CapsuleNavigationTarget(capsule: capsule, launchAction: launchAction)
+        selectedCapsuleTarget = CapsuleNavigationTarget(
+            capsule: capsule, launchAction: launchAction)
     }
 }
 
@@ -211,12 +210,12 @@ private struct CapsuleLibraryHero: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("TIME CAPSULES")
+                        Text("MEMORY VAULT")
                             .font(.caption.weight(.bold))
                             .tracking(2)
                             .foregroundStyle(EpochPalette.rose)
 
-                        Text("A box for every version of you")
+                        Text("Preserve today for tomorrow")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
                     }
@@ -228,7 +227,8 @@ private struct CapsuleLibraryHero: View {
                             .fill(Color.clear)
                             .overlay {
                                 EpochCoralMeshFill()
-                                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                                    .clipShape(
+                                        RoundedRectangle(cornerRadius: 26, style: .continuous))
                             }
                             .frame(width: 92, height: 92)
 
@@ -241,7 +241,7 @@ private struct CapsuleLibraryHero: View {
                 }
 
                 Text(
-                    "Pack memories into a box, seal it, and let time do the rest."
+                    "Stash your best moments, seal them up, and let them age like fine wine."
                 )
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(EpochPalette.cocoa)
@@ -259,12 +259,12 @@ private struct CapsuleEmptyState: View {
     var body: some View {
         EpochCard {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Your shelf is empty")
+                Text("A blank canvas for your memories")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(EpochPalette.ink)
 
                 Text(
-                    "Start with one capsule. Give it a title, bury it where you stand, and make the opening feel like a reward."
+                    "Craft your first time capsule! Drop it right where you are, and give your future self a delightful surprise."
                 )
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(EpochPalette.cocoa)
@@ -320,7 +320,7 @@ private struct CapsuleRow: View {
 
             EpochShadeMeshFill()
                 .frame(height: 110)
-            
+
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -329,13 +329,13 @@ private struct CapsuleRow: View {
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
-                        
+
                         Text(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))
                             .font(.system(.caption, design: .rounded))
                             .foregroundStyle(.white.opacity(0.9))
                     }
                     Spacer()
-                    
+
                     if statusSummary == "Sealed" {
                         Image(systemName: "lock.fill")
                             .font(.caption.weight(.semibold))
