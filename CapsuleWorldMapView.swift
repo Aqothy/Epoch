@@ -5,9 +5,17 @@ import UIKit
 struct CapsuleWorldMapView: View {
     let capsules: [TimeCapsule]
 
+    private struct CapsuleSheetTarget: Identifiable {
+        let capsule: TimeCapsule
+        let launchAction: CapsuleDetailLaunchAction
+
+        var id: UUID { capsule.id }
+    }
+
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var selectedLocationGroup: BuriedCapsuleGroup?
-    @State private var selectedCapsule: TimeCapsule?
+    @State private var selectedCapsuleTarget: CapsuleSheetTarget?
+    @State private var lockedCapsulePendingConfirmation: TimeCapsule?
 
     private var buriedCapsules: [TimeCapsule] {
         capsules.filter(\.hasBurialLocation)
@@ -59,7 +67,7 @@ struct CapsuleWorldMapView: View {
                     .padding()
                 }
             }
-            .navigationTitle("World Map")
+            .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: buriedCapsuleGroups.map(\.id)) {
                 updateCameraPosition()
@@ -77,7 +85,7 @@ struct CapsuleWorldMapView: View {
                     CapsuleMapSelectionPanel(
                         group: selectedLocationGroup,
                         onSelectCapsule: { capsule in
-                            selectedCapsule = capsule
+                            handleCapsuleSelection(capsule)
                         },
                         onClose: {
                             self.selectedLocationGroup = nil
@@ -87,12 +95,50 @@ struct CapsuleWorldMapView: View {
                     .padding(.bottom, 12)
                 }
             }
-            .sheet(item: $selectedCapsule) { capsule in
+            .sheet(item: $selectedCapsuleTarget) { target in
                 NavigationStack {
-                    CapsuleDetailView(capsule: capsule)
+                    CapsuleDetailView(capsule: target.capsule, launchAction: target.launchAction)
                 }
             }
+            .alert(
+                "Capsule not ready",
+                isPresented: Binding(
+                    get: { lockedCapsulePendingConfirmation != nil },
+                    set: { isPresented in
+                        if !isPresented {
+                            lockedCapsulePendingConfirmation = nil
+                        }
+                    }
+                ),
+                presenting: lockedCapsulePendingConfirmation
+            ) { capsule in
+                Button("Open Anyway", role: .destructive) {
+                    presentCapsule(capsule, launchAction: .forceOpenImmediately)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { capsule in
+                Text(
+                    "\"\(capsule.title)\" is locked until \(capsule.unlockDate.formatted(date: .complete, time: .omitted)). Are you sure you want to open it now?"
+                )
+            }
         }
+    }
+
+    private func handleCapsuleSelection(_ capsule: TimeCapsule) {
+        EpochHaptics.tap()
+
+        if capsule.isOpened {
+            presentCapsule(capsule, launchAction: .none)
+        } else if capsule.unlockDate <= Date() {
+            presentCapsule(capsule, launchAction: .openImmediately)
+        } else {
+            lockedCapsulePendingConfirmation = capsule
+        }
+    }
+
+    private func presentCapsule(_ capsule: TimeCapsule, launchAction: CapsuleDetailLaunchAction) {
+        lockedCapsulePendingConfirmation = nil
+        selectedCapsuleTarget = CapsuleSheetTarget(capsule: capsule, launchAction: launchAction)
     }
 
     private func updateCameraPosition() {
@@ -288,15 +334,11 @@ private struct CapsuleMapOfflinePreview: View {
         HStack(spacing: 16) {
             ZStack {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                EpochPalette.peach.opacity(0.9), EpochPalette.coral.opacity(0.82),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(Color.clear)
+                    .overlay {
+                        EpochCoralMeshFill()
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
                     .frame(width: 108, height: 108)
 
                 Image(systemName: "location.fill")
@@ -328,11 +370,7 @@ private struct CapsuleMapOfflinePreview: View {
         .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180, alignment: .leading)
         .padding(.horizontal, 18)
         .background(
-            LinearGradient(
-                colors: [Color.white.opacity(0.92), EpochPalette.cream.opacity(0.88)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            EpochPaperMeshFill()
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
@@ -413,13 +451,11 @@ private struct CapsuleMapRowThumbnail: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [EpochPalette.peach.opacity(0.9), EpochPalette.cream],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        .fill(Color.clear)
+                        .overlay {
+                            EpochPaperMeshFill()
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
 
                     Image(systemName: capsule.isOpened ? "shippingbox.fill" : "lock.circle.fill")
                         .font(.title3)

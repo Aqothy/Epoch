@@ -130,12 +130,11 @@ struct CapsuleARExperienceView: View {
 private struct CapsuleARUnsupportedView: View {
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color.black, Color(red: 0.18, green: 0.12, blue: 0.1)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            EpochMeshBackground()
+                .ignoresSafeArea()
+
+            Color.black.opacity(0.26)
+                .ignoresSafeArea()
 
             ContentUnavailableView(
                 "AR Not Available",

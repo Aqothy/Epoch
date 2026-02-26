@@ -459,14 +459,7 @@ private struct VisionBoardCanvas: View {
 
 private struct VisionBoardCanvasBackground: View {
     var body: some View {
-        ZStack {
-            CardboardBoxSurface()
-
-            RoundedRectangle(cornerRadius: 42, style: .continuous)
-                .fill(Color.white.opacity(0.12))
-                .blur(radius: 18)
-                .padding(18)
-        }
+        EpochCoralMeshFill()
     }
 }
 

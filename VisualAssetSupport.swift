@@ -167,13 +167,11 @@ struct EpochVideoPlayer: View {
                 VideoPlayer(player: player)
             } else {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [EpochPalette.peach, EpochPalette.coral.opacity(0.82)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(Color.clear)
+                    .overlay {
+                        EpochCoralMeshFill()
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    }
                     .overlay {
                         Image(systemName: "video.fill")
                             .font(.system(size: 28, weight: .bold))

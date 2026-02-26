@@ -26,21 +26,79 @@ enum EpochHaptics {
 
 struct EpochMeshBackground: View {
     var body: some View {
+        LinearGradient(
+            stops: [
+                .init(color: Color.white, location: 0),
+                .init(color: EpochPalette.cream, location: 0.45),
+                .init(color: EpochPalette.peach.opacity(0.25), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct EpochCoralMeshFill: View {
+    var body: some View {
+        LinearGradient(
+            stops: [
+                .init(color: EpochPalette.peach, location: 0),
+                .init(color: EpochPalette.coral.opacity(0.9), location: 0.5),
+                .init(color: EpochPalette.rose.opacity(0.8), location: 1),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+}
+
+struct EpochPaperMeshFill: View {
+    var body: some View {
+        LinearGradient(
+            stops: [
+                .init(color: Color.white, location: 0),
+                .init(color: EpochPalette.cream, location: 0.5),
+                .init(color: EpochPalette.peach.opacity(0.18), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+struct EpochShadeMeshFill: View {
+    var body: some View {
+        LinearGradient(
+            colors: [.clear, Color.black.opacity(0.3)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+struct EpochCardboardMeshFill: View {
+    var body: some View {
         MeshGradient(
             width: 3,
             height: 3,
             points: [
-                .init(0.0, 0.0), .init(0.48, 0.08), .init(1.0, 0.0),
-                .init(0.0, 0.45), .init(0.56, 0.52), .init(1.0, 0.42),
-                .init(0.0, 1.0), .init(0.42, 0.94), .init(1.0, 1.0),
+                .init(0.0, 0.0), .init(0.46, 0.06), .init(1.0, 0.0),
+                .init(0.0, 0.52), .init(0.54, 0.48), .init(1.0, 0.46),
+                .init(0.0, 1.0), .init(0.42, 0.92), .init(1.0, 1.0),
             ],
             colors: [
-                EpochPalette.cream, Color.white, EpochPalette.peach.opacity(0.82),
-                EpochPalette.peach.opacity(0.52), EpochPalette.rose.opacity(0.26),
-                EpochPalette.coral.opacity(0.24),
-                Color.white, EpochPalette.peach.opacity(0.34), EpochPalette.cream,
+                Color(red: 226.0 / 255.0, green: 186.0 / 255.0, blue: 139.0 / 255.0),
+                Color(red: 213.0 / 255.0, green: 166.0 / 255.0, blue: 118.0 / 255.0),
+                Color(red: 198.0 / 255.0, green: 143.0 / 255.0, blue: 98.0 / 255.0),
+                Color(red: 221.0 / 255.0, green: 176.0 / 255.0, blue: 130.0 / 255.0),
+                Color(red: 204.0 / 255.0, green: 150.0 / 255.0, blue: 105.0 / 255.0),
+                Color(red: 184.0 / 255.0, green: 129.0 / 255.0, blue: 88.0 / 255.0),
+                Color(red: 214.0 / 255.0, green: 170.0 / 255.0, blue: 122.0 / 255.0),
+                Color(red: 194.0 / 255.0, green: 140.0 / 255.0, blue: 96.0 / 255.0),
+                Color(red: 174.0 / 255.0, green: 118.0 / 255.0, blue: 77.0 / 255.0),
             ],
-            background: EpochPalette.cream,
+            background: Color(red: 208.0 / 255.0, green: 156.0 / 255.0, blue: 111.0 / 255.0),
             smoothsColors: true,
             colorSpace: .perceptual
         )
@@ -121,15 +179,17 @@ struct EpochPrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, 16)
             .background(
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: isEnabled
-                                ? [EpochPalette.rose, EpochPalette.coral]
-                                : [Color.white.opacity(0.92), EpochPalette.peach.opacity(0.6)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(Color.white.opacity(isEnabled ? 0.001 : 0.92))
+                    .overlay {
+                        Group {
+                            if isEnabled {
+                                EpochCoralMeshFill()
+                            } else {
+                                EpochPaperMeshFill()
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    }
                     .overlay {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .strokeBorder(
@@ -189,27 +249,31 @@ struct PolaroidFrame: View {
     var isFocused: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .center, spacing: 12) {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
-                .frame(height: isFocused ? 300 : 210)
+                .frame(width: isFocused ? 312 : 196, height: isFocused ? 312 : 196)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipped()
 
-            if let trimmed = caption?.trimmingCharacters(in: .whitespacesAndNewlines),
-                !trimmed.isEmpty
-            {
-                Text(trimmed)
-                    .font(.system(isFocused ? .body : .footnote, design: .serif))
-                    .foregroundStyle(EpochPalette.ink)
-                    .lineLimit(isFocused ? 4 : 2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 6)
+            VStack(alignment: .center) {
+                if let trimmed = caption?.trimmingCharacters(in: .whitespacesAndNewlines),
+                    !trimmed.isEmpty
+                {
+                    Text(trimmed)
+                        .font(.system(isFocused ? .body : .footnote, design: .serif))
+                        .foregroundStyle(EpochPalette.ink)
+                        .lineLimit(isFocused ? 4 : 2)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
             }
+            .frame(height: isFocused ? 80 : 40, alignment: .top)
         }
         .padding(.top, 12)
         .padding(.horizontal, 12)
-        .padding(.bottom, 18)
+        .padding(.bottom, 12)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(
@@ -226,13 +290,7 @@ struct LightBurstView: View {
         ZStack {
             ForEach(0..<10, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 999, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.95), EpochPalette.peach.opacity(0)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                    .fill(Color.white.opacity(0.88))
                     .frame(width: 6, height: animate ? 180 : 40)
                     .rotationEffect(.degrees(Double(index) * 18))
                     .scaleEffect(animate ? 1 : 0.35, anchor: .bottom)
@@ -291,17 +349,11 @@ struct FloatingConfettiView: View {
 struct CardboardBoxSurface: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 30, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [
-                        Color(red: 214.0 / 255.0, green: 169.0 / 255.0, blue: 122.0 / 255.0),
-                        Color(red: 200.0 / 255.0, green: 143.0 / 255.0, blue: 99.0 / 255.0),
-                        Color(red: 226.0 / 255.0, green: 187.0 / 255.0, blue: 138.0 / 255.0),
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
+            .fill(Color.clear)
+            .overlay {
+                EpochCardboardMeshFill()
+                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
                     .strokeBorder(

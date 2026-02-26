@@ -111,8 +111,8 @@ struct CreateCapsuleView: View {
                             .foregroundStyle(EpochPalette.cocoa)
                     }
 
-                    Button("Seal Capsule") {
-                        beginSealingSequence()
+                    Button(isSealingCapsule ? "Sealing..." : "Seal Capsule") {
+                        saveCapsule()
                     }
                     .buttonStyle(EpochPrimaryButtonStyle())
                     .disabled(!canSave || isSealingCapsule)
@@ -134,11 +134,6 @@ struct CreateCapsuleView: View {
                 ZStack {
                     if isProcessingMedia {
                         MediaProcessingOverlay(message: mediaProcessingMessage)
-                            .transition(.opacity)
-                    }
-
-                    if isSealingCapsule {
-                        CapsuleSealingOverlay()
                             .transition(.opacity)
                     }
                 }
@@ -174,6 +169,7 @@ struct CreateCapsuleView: View {
                     VisionBoardEditorView(initialBoard: draft.visionBoard) { updatedBoard in
                         draft.visionBoard = updatedBoard
                     }
+                    .presentationSizing(.page)
                 }
             }
             .sheet(item: $previewedVideo) { video in
@@ -232,6 +228,9 @@ struct CreateCapsuleView: View {
     @ViewBuilder
     private func composerLayout(for width: CGFloat) -> some View {
         let isWide = width >= 900
+        let horizontalPadding: CGFloat = isWide ? 24 : 16
+        let contentWidth = max(width - (horizontalPadding * 2), 0)
+        let contentMaxWidth = min(contentWidth, isWide ? 1_280 : 860)
 
         Group {
             if isWide {
@@ -241,7 +240,7 @@ struct CreateCapsuleView: View {
                         notesSection
                         visualsSection
                     }
-                    .frame(maxWidth: 520)
+                    .frame(maxWidth: 720)
 
                     LazyVStack(spacing: 20) {
                         eventSection
@@ -249,7 +248,7 @@ struct CreateCapsuleView: View {
                         audioSection
                         visionBoardSection
                     }
-                    .frame(maxWidth: 420)
+                    .frame(maxWidth: 540)
                 }
             } else {
                 LazyVStack(spacing: 20) {
@@ -263,8 +262,8 @@ struct CreateCapsuleView: View {
                 }
             }
         }
-        .frame(maxWidth: isWide ? 980 : 760)
-        .padding(.horizontal, 16)
+        .frame(maxWidth: contentMaxWidth)
+        .padding(.horizontal, horizontalPadding)
         .padding(.top, 16)
         .padding(.bottom, 120)
         .frame(maxWidth: .infinity)
@@ -368,22 +367,11 @@ struct CreateCapsuleView: View {
         return "Finish the memories above, then seal the box."
     }
 
-    private func beginSealingSequence() {
+    private func saveCapsule() {
         guard canSave, !isSealingCapsule else { return }
 
-        EpochHaptics.emphasis()
-        withAnimation(.easeInOut(duration: 0.25)) {
-            isSealingCapsule = true
-        }
-
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1150))
-            saveCapsule()
-        }
-    }
-
-    private func saveCapsule() {
         do {
+            isSealingCapsule = true
             modelContext.insert(draft.capsule)
             try modelContext.save()
             hasSavedCapsule = true
@@ -818,61 +806,6 @@ private struct MediaProcessingOverlay: View {
             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
             .shadow(color: EpochPalette.coral.opacity(0.18), radius: 24, y: 16)
             .padding(28)
-        }
-    }
-}
-
-private struct CapsuleSealingOverlay: View {
-    @State private var animate = false
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.18)
-                .ignoresSafeArea()
-
-            VStack(spacing: 20) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 34, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [EpochPalette.peach, EpochPalette.coral],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 230, height: 170)
-                        .overlay(alignment: .top) {
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                .fill(EpochPalette.cream)
-                                .frame(width: 230, height: 54)
-                                .rotation3DEffect(
-                                    .degrees(animate ? 0 : -104), axis: (x: 1, y: 0, z: 0),
-                                    anchor: .top
-                                )
-                                .offset(y: -6)
-                        }
-                        .shadow(color: EpochPalette.coral.opacity(0.24), radius: 30, y: 18)
-
-                    FloatingConfettiView()
-                }
-
-                Text("Sealing your time capsule...")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(EpochPalette.ink)
-
-                Text("One last little snap, then it belongs to the future.")
-                    .font(.system(.body, design: .rounded))
-                    .foregroundStyle(EpochPalette.cocoa)
-            }
-            .padding(28)
-            .background(Color.white.opacity(0.82))
-            .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-            .padding(28)
-        }
-        .onAppear {
-            withAnimation(.spring(response: 0.7, dampingFraction: 0.74)) {
-                animate = true
-            }
         }
     }
 }
