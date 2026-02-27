@@ -98,7 +98,7 @@ private struct CapsuleLibraryView: View {
                         CapsuleLibraryHero(onCreateCapsule: onCreateCapsule)
 
                         if capsules.isEmpty {
-                            CapsuleEmptyState(onCreateCapsule: onCreateCapsule)
+                            CapsuleEmptyState()
                         } else {
                             Picker(
                                 "Capsule filter",
@@ -254,24 +254,32 @@ private struct CapsuleLibraryHero: View {
 }
 
 private struct CapsuleEmptyState: View {
-    let onCreateCapsule: () -> Void
-
     var body: some View {
-        EpochCard {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("A blank canvas for your memories")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundStyle(EpochPalette.ink)
+        EpochCard(padding: 24) {
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle()
+                        .fill(EpochPalette.peach.opacity(0.18))
+                        .frame(width: 88, height: 88)
 
-                Text(
-                    "Craft your first time capsule! Drop it right where you are, and give your future self a delightful surprise."
-                )
-                .font(.system(.body, design: .rounded))
-                .foregroundStyle(EpochPalette.cocoa)
+                    Image(systemName: "shippingbox.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(EpochPalette.rose.opacity(0.85))
+                }
 
-                Button("Start the first one", action: onCreateCapsule)
-                    .buttonStyle(EpochSecondaryButtonStyle())
+                VStack(spacing: 8) {
+                    Text("No capsules yet")
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(EpochPalette.ink)
+
+                    Text("A tiny shelf for future memories, still waiting for its first keepsake.")
+                        .font(.system(.body, design: .rounded))
+                        .foregroundStyle(EpochPalette.cocoa)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .frame(maxWidth: .infinity)
         }
     }
 }
