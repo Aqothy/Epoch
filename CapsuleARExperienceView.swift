@@ -17,7 +17,7 @@ struct CapsuleARExperienceView: View {
 
     private var openPrompt: String {
         isUnlocked
-            ? "Hold the capsule for 2 seconds to open it."
+            ? "Hold the capsule to open it."
             : "Hold the capsule for a preview opening."
     }
 
@@ -373,7 +373,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             isOpeningCapsule = false
 
             parent.onPlacementStateChanged(true)
-            parent.onStatusMessageChanged("Hold the capsule for 2 seconds to open it.")
+            parent.onStatusMessageChanged("Hold the capsule to open it.")
         }
 
         @MainActor

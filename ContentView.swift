@@ -215,7 +215,7 @@ private struct CapsuleLibraryHero: View {
                             .tracking(2)
                             .foregroundStyle(EpochPalette.rose)
 
-                        Text("Preserve today for tomorrow")
+                        Text("A box for every version of you")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
                     }
@@ -241,7 +241,7 @@ private struct CapsuleLibraryHero: View {
                 }
 
                 Text(
-                    "Stash your best moments, seal them up, and let them age like fine wine."
+                    "Pack memories into a box, seal it, and let time do the rest."
                 )
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(EpochPalette.cocoa)

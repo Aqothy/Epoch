@@ -35,7 +35,7 @@ struct CreateCapsuleHeroCard: View {
                             .tracking(2)
                             .foregroundStyle(EpochPalette.rose)
 
-                        Text("Draft a gift for tomorrow")
+                        Text("Build a future you will want to open")
                             .font(.system(size: 28, weight: .bold, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
                     }
@@ -72,7 +72,7 @@ struct CreateCapsuleHeroCard: View {
                         .focused($focusedField, equals: .title)
 
                     TextField(
-                        "What's the vibe of this chapter of your life?",
+                        "Describe the feeling, the era, or why this capsule matters...",
                         text: $description, axis: .vertical
                     )
                     .font(.system(.body, design: .rounded))
