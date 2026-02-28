@@ -37,7 +37,7 @@ enum VisualAssetLoader {
     }
 }
 
-enum VisualPickerLabelStyle {
+enum VisualPickerLabelStyle: Equatable {
     case row
     case chip
 }
@@ -225,5 +225,72 @@ struct VisualPickerLabel: View {
                 .background(EpochPalette.cream.opacity(0.92))
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+    }
+}
+
+struct VisualAssetPickerButton: View {
+    @Binding var selection: PhotosPickerItem?
+
+    let title: String
+    let systemImage: String
+    var matching: PHPickerFilter = .images
+    var labelStyle: VisualPickerLabelStyle = .row
+    var onTrigger: (() -> Void)? = nil
+
+    var body: some View {
+        Group {
+            if labelStyle == .chip {
+                picker.buttonStyle(.plain)
+            } else {
+                picker.buttonStyle(EpochSecondaryButtonStyle())
+            }
+        }
+    }
+
+    private var picker: some View {
+        PhotosPicker(selection: $selection, matching: matching) {
+            VisualPickerLabel(title: title, systemImage: systemImage, style: labelStyle)
+        }
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                onTrigger?()
+            }
+        )
+    }
+}
+
+struct VisualAssetMultiPickerButton: View {
+    @Binding var selection: [PhotosPickerItem]
+
+    let title: String
+    let systemImage: String
+    var maxSelectionCount: Int? = nil
+    var matching: PHPickerFilter = .images
+    var labelStyle: VisualPickerLabelStyle = .row
+    var onTrigger: (() -> Void)? = nil
+
+    var body: some View {
+        Group {
+            if labelStyle == .chip {
+                picker.buttonStyle(.plain)
+            } else {
+                picker.buttonStyle(EpochSecondaryButtonStyle())
+            }
+        }
+    }
+
+    private var picker: some View {
+        PhotosPicker(
+            selection: $selection,
+            maxSelectionCount: maxSelectionCount,
+            matching: matching
+        ) {
+            VisualPickerLabel(title: title, systemImage: systemImage, style: labelStyle)
+        }
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                onTrigger?()
+            }
+        )
     }
 }

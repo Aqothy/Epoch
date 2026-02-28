@@ -208,7 +208,7 @@ struct CapsuleDetailView: View {
                         EpochCard {
                             VStack(alignment: .leading, spacing: 16) {
                                 EpochSectionHeader(
-                                    eyebrow: "Snapshots",
+                                    eyebrow: "Polaroids",
                                     title: "Frozen in time",
                                     detail: "Flick through these tiny windows into your history."
                                 )
@@ -355,7 +355,7 @@ private struct CapsuleRevealHero: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .aspectRatio(16 / 9, contentMode: .fit)
+                .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
                 .clipShape(
                     UnevenRoundedRectangle(
                         topLeadingRadius: 30, bottomLeadingRadius: 0,
@@ -416,7 +416,7 @@ private struct CapsuleEventStoryCard: View {
                         }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Moment captured")
+                        Text("Event captured")
                             .font(.caption.weight(.bold))
                             .tracking(1.8)
                             .foregroundStyle(EpochPalette.rose)
@@ -531,11 +531,6 @@ private struct VoiceMemoRow: View {
                 Text(subtitle)
                     .font(.system(.footnote, design: .rounded))
                     .foregroundStyle(EpochPalette.cocoa)
-
-                Text(url.deletingPathExtension().lastPathComponent)
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(EpochPalette.cocoa.opacity(0.9))
-                    .lineLimit(1)
             }
 
             Spacer()

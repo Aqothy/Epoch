@@ -209,7 +209,7 @@ struct CreateCapsuleEventSection: View {
                             .font(.system(.headline, design: .rounded))
                             Text(
                                 selectedEventSummary
-                                    ?? "Give this capsule a timestamp that will instantly bring the era back."
+                                    ?? "Give this capsule an event that will instantly bring the era back."
                             )
                             .font(.system(.subheadline, design: .rounded))
                             .foregroundStyle(EpochPalette.cocoa)
@@ -484,39 +484,47 @@ struct CreateCapsuleVisualSection: View {
 
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
-                        PhotosPicker(selection: $polaroidItems, matching: .images) {
-                            Label("Add polaroids", systemImage: "photo.stack")
-                        }
-                        .buttonStyle(EpochSecondaryButtonStyle())
+                        VisualAssetMultiPickerButton(
+                            selection: $polaroidItems,
+                            title: "Add polaroids",
+                            systemImage: "photo.stack"
+                        )
 
-                        PhotosPicker(selection: $stickerItems, matching: .images) {
-                            Label("Add stickers", systemImage: "sparkles")
-                        }
-                        .buttonStyle(EpochSecondaryButtonStyle())
+                        VisualAssetMultiPickerButton(
+                            selection: $stickerItems,
+                            title: "Add stickers",
+                            systemImage: "sparkles"
+                        )
 
-                        PhotosPicker(selection: $videoItems, matching: .videos) {
-                            Label("Add videos", systemImage: "video.badge.plus")
-                        }
-                        .buttonStyle(EpochSecondaryButtonStyle())
+                        VisualAssetMultiPickerButton(
+                            selection: $videoItems,
+                            title: "Add videos",
+                            systemImage: "video.badge.plus",
+                            matching: .videos
+                        )
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
-                            PhotosPicker(selection: $polaroidItems, matching: .images) {
-                                Label("Add polaroids", systemImage: "photo.stack")
-                            }
-                            .buttonStyle(EpochSecondaryButtonStyle())
+                            VisualAssetMultiPickerButton(
+                                selection: $polaroidItems,
+                                title: "Add polaroids",
+                                systemImage: "photo.stack"
+                            )
 
-                            PhotosPicker(selection: $stickerItems, matching: .images) {
-                                Label("Add stickers", systemImage: "sparkles")
-                            }
-                            .buttonStyle(EpochSecondaryButtonStyle())
+                            VisualAssetMultiPickerButton(
+                                selection: $stickerItems,
+                                title: "Add stickers",
+                                systemImage: "sparkles"
+                            )
                         }
 
-                        PhotosPicker(selection: $videoItems, matching: .videos) {
-                            Label("Add videos", systemImage: "video.badge.plus")
-                        }
-                        .buttonStyle(EpochSecondaryButtonStyle())
+                        VisualAssetMultiPickerButton(
+                            selection: $videoItems,
+                            title: "Add videos",
+                            systemImage: "video.badge.plus",
+                            matching: .videos
+                        )
                     }
                 }
 
@@ -709,7 +717,7 @@ struct CreateCapsuleVisionBoardSection: View {
                             .resizable()
                             .scaledToFill()
                             .frame(maxWidth: .infinity)
-                            .aspectRatio(4 / 3, contentMode: .fit)
+                            .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 
                         HStack(spacing: 12) {

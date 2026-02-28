@@ -94,6 +94,7 @@ struct CapsuleWorldMapView: View {
                 NavigationStack {
                     CapsuleDetailView(capsule: target.capsule, launchAction: target.launchAction)
                 }
+                .presentationSizing(.page)
             }
             .alert(
                 "Capsule not ready",

@@ -4,6 +4,8 @@ import SwiftUI
 import UIKit
 
 struct VisionBoardDraft {
+    static let coverAspectRatio: CGFloat = 4 / 3
+
     var baseAsset: ProcessedVisualAsset?
     var layers: [VisionBoardLayer] = []
     var drawingData = Data()
@@ -115,6 +117,38 @@ extension VisionBoardLayer.Content {
             return true
         }
         return false
+    }
+}
+
+private enum VisionBoardTextLayout {
+    static let horizontalPadding: CGFloat = 16
+    static let minimumFontSize: CGFloat = 18
+    static let minimumFrameWidth: CGFloat = 120
+
+    static func frameWidth(transform: VisionBoardTransform, canvasSize: CGSize) -> CGFloat {
+        max(canvasSize.width * transform.widthRatio * transform.scale, minimumFrameWidth)
+    }
+
+    static func fontSize(
+        textContent: VisionBoardLayer.TextContent,
+        transform: VisionBoardTransform,
+        canvasSize: CGSize
+    ) -> CGFloat {
+        max(canvasSize.width * textContent.fontSizeRatio * transform.scale, minimumFontSize)
+    }
+
+    static func contentWidth(for frameWidth: CGFloat) -> CGFloat {
+        max(frameWidth - (horizontalPadding * 2), 1)
+    }
+
+    static func swiftUIFont(size: CGFloat) -> Font {
+        .system(size: size, weight: .black, design: .rounded)
+    }
+
+    static func uiFont(size: CGFloat) -> UIFont {
+        let baseFont = UIFont.systemFont(ofSize: size, weight: .black)
+        let roundedDescriptor = baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor
+        return UIFont(descriptor: roundedDescriptor, size: size)
     }
 }
 
@@ -446,7 +480,7 @@ private struct VisionBoardCanvas: View {
                 updateCanvasSize(newSize)
             }
         }
-        .aspectRatio(4 / 3, contentMode: .fit)
+        .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
     }
 
     private func updateCanvasSize(_ canvasSize: CGSize) {
@@ -518,18 +552,23 @@ private struct VisionBoardLayerView: View {
                     color: .black.opacity(imageContent.kind == .sticker ? 0.14 : 0.08), radius: 12,
                     y: 8)
         case .text(let textContent):
-            let fontSize = max(
-                canvasSize.width * textContent.fontSizeRatio * layer.transform.scale, 18)
-            let maxWidth = max(
-                canvasSize.width * layer.transform.widthRatio * layer.transform.scale, 120)
+            let fontSize = VisionBoardTextLayout.fontSize(
+                textContent: textContent,
+                transform: layer.transform,
+                canvasSize: canvasSize
+            )
+            let frameWidth = VisionBoardTextLayout.frameWidth(
+                transform: layer.transform,
+                canvasSize: canvasSize
+            )
 
             Text(textContent.text)
-                .font(.system(size: fontSize, weight: .black, design: .rounded))
+                .font(VisionBoardTextLayout.swiftUIFont(size: fontSize))
                 .foregroundStyle(Color(uiColor: textContent.color))
                 .multilineTextAlignment(.center)
                 .lineLimit(4)
-                .padding(.horizontal, 16)
-                .frame(maxWidth: maxWidth)
+                .padding(.horizontal, VisionBoardTextLayout.horizontalPadding)
+                .frame(maxWidth: frameWidth)
                 .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
         }
     }
@@ -636,33 +675,35 @@ private struct VisionBoardControlPanel: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
-                        PhotosPicker(selection: $basePhotoItem, matching: .images) {
-                            VisualPickerLabel(
-                                title: board.baseAsset == nil ? "Base Photo" : "Change Base",
-                                systemImage: "photo.fill",
-                                style: .chip
-                            )
-                        }
+                        VisualAssetPickerButton(
+                            selection: $basePhotoItem,
+                            title: board.baseAsset == nil ? "Base Photo" : "Change Base",
+                            systemImage: "photo.fill",
+                            labelStyle: .chip,
+                            onTrigger: stopDrawingIfNeeded
+                        )
 
-                        PhotosPicker(
-                            selection: $overlayPhotoItems, maxSelectionCount: 6, matching: .images
-                        ) {
-                            VisualPickerLabel(
-                                title: "Add Image",
-                                systemImage: "photo.on.rectangle.angled",
-                                style: .chip
-                            )
-                        }
+                        VisualAssetMultiPickerButton(
+                            selection: $overlayPhotoItems,
+                            title: "Add Image",
+                            systemImage: "photo.on.rectangle.angled",
+                            maxSelectionCount: 6,
+                            labelStyle: .chip,
+                            onTrigger: stopDrawingIfNeeded
+                        )
 
-                        PhotosPicker(selection: $stickerItem, matching: .images) {
-                            VisualPickerLabel(
-                                title: "Add Sticker",
-                                systemImage: "sparkles",
-                                style: .chip
-                            )
-                        }
+                        VisualAssetPickerButton(
+                            selection: $stickerItem,
+                            title: "Add Sticker",
+                            systemImage: "sparkles",
+                            labelStyle: .chip,
+                            onTrigger: stopDrawingIfNeeded
+                        )
 
-                        Button(action: onAddText) {
+                        Button {
+                            stopDrawingIfNeeded()
+                            onAddText()
+                        } label: {
                             VisualPickerLabel(
                                 title: "Add Text",
                                 systemImage: "textformat",
@@ -756,6 +797,12 @@ private struct VisionBoardControlPanel: View {
                 }
             }
         }
+    }
+
+    private func stopDrawingIfNeeded() {
+        guard isDrawingEnabled else { return }
+        isDrawingEnabled = false
+        selectedLayerID = nil
     }
 }
 
@@ -1025,29 +1072,37 @@ private enum VisionBoardRenderer {
             x: canvasSize.width * transform.center.x,
             y: canvasSize.height * transform.center.y
         )
-        let maxWidth = max(canvasSize.width * transform.widthRatio * transform.scale, 180)
-        let fontSize = max(canvasSize.width * textContent.fontSizeRatio * transform.scale, 28)
+        let frameWidth = VisionBoardTextLayout.frameWidth(
+            transform: transform,
+            canvasSize: canvasSize
+        )
+        let contentWidth = VisionBoardTextLayout.contentWidth(for: frameWidth)
+        let fontSize = VisionBoardTextLayout.fontSize(
+            textContent: textContent,
+            transform: transform,
+            canvasSize: canvasSize
+        )
 
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.alignment = .center
         paragraphStyle.lineBreakMode = .byWordWrapping
 
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: fontSize, weight: .black),
+            .font: VisionBoardTextLayout.uiFont(size: fontSize),
             .foregroundColor: textContent.color,
             .paragraphStyle: paragraphStyle,
         ]
         let attributedText = NSAttributedString(string: textContent.text, attributes: attributes)
         let textBounds = attributedText.boundingRect(
-            with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
+            with: CGSize(width: contentWidth, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             context: nil
         )
 
         let textRect = CGRect(
-            x: -min(maxWidth, ceil(textBounds.width)) / 2,
+            x: (-frameWidth / 2) + VisionBoardTextLayout.horizontalPadding,
             y: -ceil(textBounds.height) / 2,
-            width: min(maxWidth, ceil(textBounds.width)),
+            width: contentWidth,
             height: ceil(textBounds.height)
         )
 
