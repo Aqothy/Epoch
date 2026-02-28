@@ -456,10 +456,6 @@ struct CreateCapsuleVisualSection: View {
         [GridItem(.adaptive(minimum: 108, maximum: 140), spacing: 14, alignment: .top)]
     }
 
-    private var videoColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 16, alignment: .top)]
-    }
-
     private var processingStatusMessage: String? {
         if isProcessingPolaroids {
             return "Developing polaroids..."
@@ -586,31 +582,36 @@ struct CreateCapsuleVisualSection: View {
                             .font(.system(.headline, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
 
-                        LazyVGrid(columns: videoColumns, alignment: .leading, spacing: 16) {
-                            ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Button {
-                                        EpochHaptics.tap()
-                                        onPreviewVideo(video)
-                                    } label: {
-                                        CreateCapsuleVideoPreviewCard(
-                                            previewImage: video.previewImage,
-                                            durationLabel: video.durationLabel
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .top, spacing: 16) {
+                                ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        Button {
+                                            EpochHaptics.tap()
+                                            onPreviewVideo(video)
+                                        } label: {
+                                            CreateCapsuleVideoPreviewCard(
+                                                previewImage: video.previewImage,
+                                                durationLabel: video.durationLabel
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
 
-                                    Button("Remove") {
-                                        EpochHaptics.tap()
-                                        onRemoveVideo(index)
+                                        Button("Remove") {
+                                            EpochHaptics.tap()
+                                            onRemoveVideo(index)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(EpochPalette.rose)
                                     }
-                                    .buttonStyle(.plain)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(EpochPalette.rose)
+                                    .frame(width: 244)
                                 }
                             }
+                            .padding(.vertical, 6)
+                            .padding(.leading, 20)
+                            .padding(.trailing, 4)
                         }
-                        .padding(.vertical, 6)
                     }
                 }
 
@@ -703,13 +704,31 @@ struct CreateCapsuleVisionBoardSection: View {
 
     var body: some View {
         EpochCard {
-            VStack(alignment: .leading, spacing: 16) {
-                EpochSectionHeader(
-                    eyebrow: "Cover",
-                    title: "Design the cover of your capsule",
-                    detail:
-                        "The front cover should look like something you would keep on a shelf (e.g vision board)."
-                )
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .top, spacing: 12) {
+                    EpochSectionHeader(
+                        eyebrow: "Cover",
+                        title: "Design the cover of your capsule",
+                        detail:
+                            "The front cover should look like something you would keep on a shelf (e.g vision board)."
+                    )
+
+                    Spacer(minLength: 12)
+
+                    Label(
+                        hasVisionBoard ? "Cover saved" : "Make it pop",
+                        systemImage: hasVisionBoard ? "checkmark.circle.fill" : "sparkles"
+                    )
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(hasVisionBoard ? EpochPalette.ink : EpochPalette.rose)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        hasVisionBoard
+                            ? EpochPalette.cream.opacity(0.9) : EpochPalette.peach.opacity(0.28),
+                        in: Capsule()
+                    )
+                }
 
                 if let coverImage {
                     VStack(alignment: .leading, spacing: 14) {
@@ -718,7 +737,6 @@ struct CreateCapsuleVisionBoardSection: View {
                             .scaledToFill()
                             .frame(maxWidth: .infinity)
                             .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 
                         HStack(spacing: 12) {
                             Button("Edit cover") {
@@ -736,46 +754,75 @@ struct CreateCapsuleVisionBoardSection: View {
                     }
                 } else {
                     Button(action: onEditVisionBoard) {
-                        HStack(alignment: .center, spacing: 16) {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Color.clear)
-                                .overlay {
-                                    EpochCoralMeshFill()
-                                        .clipShape(
-                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        VStack(alignment: .leading, spacing: 16) {
+                            HStack(alignment: .center, spacing: 16) {
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .fill(Color.clear)
+                                    .overlay {
+                                        EpochCoralMeshFill()
+                                            .clipShape(
+                                                RoundedRectangle(
+                                                    cornerRadius: 22, style: .continuous)
+                                            )
+                                    }
+                                    .frame(width: 92, height: 108)
+                                    .overlay(
+                                        Image(
+                                            systemName: hasVisionBoard
+                                                ? "paintpalette.fill" : "shippingbox.circle.fill"
                                         )
-                                }
-                                .frame(width: 84, height: 84)
-                                .overlay(
-                                    Image(
-                                        systemName: hasVisionBoard
-                                            ? "paintpalette.fill" : "shippingbox.circle.fill"
+                                        .font(.system(size: 28, weight: .bold))
+                                        .foregroundStyle(Color.white.opacity(0.96))
                                     )
-                                    .font(.system(size: 26, weight: .bold))
-                                    .foregroundStyle(Color.white.opacity(0.96))
-                                )
 
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(
-                                    hasVisionBoard
-                                        ? "Keep editing your cover" : "Create a shoebox-style cover"
-                                )
-                                .font(.system(.headline, design: .rounded))
-                                .foregroundStyle(EpochPalette.ink)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(
+                                        hasVisionBoard
+                                            ? "Keep shaping the front cover"
+                                            : "Build the front cover first"
+                                    )
+                                    .font(.system(.title3, design: .rounded).weight(.bold))
+                                    .foregroundStyle(EpochPalette.ink)
 
-                                Text(
-                                    "Use photos, stickers, text, and drawings to build the front of the capsule."
-                                )
-                                .font(.system(.footnote, design: .rounded))
-                                .foregroundStyle(EpochPalette.cocoa)
-                                .multilineTextAlignment(.leading)
+                                    Text(
+                                        "This is the first thing people will notice. Use photos, stickers, text, and drawings to make it feel like a keepsake."
+                                    )
+                                    .font(.system(.subheadline, design: .rounded))
+                                    .foregroundStyle(EpochPalette.cocoa)
+                                    .multilineTextAlignment(.leading)
+                                }
+
+                                Spacer(minLength: 0)
+
+                                Image(systemName: "arrow.up.right.circle.fill")
+                                    .font(.system(size: 28, weight: .bold))
+                                    .foregroundStyle(EpochPalette.rose)
                             }
 
-                            Spacer()
+                            Label("Open the cover studio", systemImage: "wand.and.stars")
+                                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                                .foregroundStyle(EpochPalette.ink)
                         }
-                        .padding(18)
-                        .background(EpochPalette.cream.opacity(0.72))
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .padding(20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                                .fill(Color.clear)
+                                .overlay {
+                                    EpochPaperMeshFill()
+                                        .clipShape(
+                                            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                                        )
+                                }
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                                        .strokeBorder(
+                                            EpochPalette.peach.opacity(0.55),
+                                            lineWidth: 1.2
+                                        )
+                                }
+                        )
+                        .shadow(color: EpochPalette.coral.opacity(0.12), radius: 18, y: 10)
                     }
                     .buttonStyle(.plain)
                 }

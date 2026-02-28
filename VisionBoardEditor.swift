@@ -147,7 +147,8 @@ private enum VisionBoardTextLayout {
 
     static func uiFont(size: CGFloat) -> UIFont {
         let baseFont = UIFont.systemFont(ofSize: size, weight: .black)
-        let roundedDescriptor = baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor
+        let roundedDescriptor =
+            baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor
         return UIFont(descriptor: roundedDescriptor, size: size)
     }
 }
@@ -168,6 +169,10 @@ struct VisionBoardEditorView: View {
     @State private var isDrawingEnabled = false
     @State private var drawingColor: UIColor = .systemYellow
     @State private var textEditorState: VisionBoardTextEditorState?
+
+    private var isProcessingMedia: Bool {
+        isLoadingBasePhoto || isLoadingPhotos || isLoadingSticker
+    }
 
     private var progressLabel: String {
         switch (isLoadingBasePhoto, isLoadingPhotos, isLoadingSticker) {
@@ -200,6 +205,14 @@ struct VisionBoardEditorView: View {
                     .frame(maxWidth: 980)
                     .padding(16)
                     .frame(maxWidth: .infinity)
+                }
+            }
+            .overlay {
+                ZStack {
+                    if isProcessingMedia {
+                        MediaProcessingOverlay(message: progressLabel)
+                            .transition(.opacity)
+                    }
                 }
             }
             .navigationTitle("Vision Board")
@@ -250,7 +263,7 @@ struct VisionBoardEditorView: View {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
                     eyebrow: "Vision Board",
-                    title: "Build the front of the shoebox",
+                    title: "Build the cover of your capsule",
                     detail:
                         "Layer photos, stickers, words, and sketch marks until the cover looks like a keepsake, not a default editor."
                 )

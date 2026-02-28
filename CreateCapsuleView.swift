@@ -194,6 +194,7 @@ struct CreateCapsuleView: View {
                 refreshBurialLocation()
             }
             .onChange(of: polaroidItems) { _, newItems in
+                guard !newItems.isEmpty else { return }
                 let token = UUID()
                 polaroidSelectionToken = token
                 Task {
@@ -201,6 +202,7 @@ struct CreateCapsuleView: View {
                 }
             }
             .onChange(of: stickerItems) { _, newItems in
+                guard !newItems.isEmpty else { return }
                 let token = UUID()
                 stickerSelectionToken = token
                 Task {
@@ -414,19 +416,13 @@ struct CreateCapsuleView: View {
     }
 
     private func removePolaroid(at index: Int) {
-        guard draft.polaroids.indices.contains(index), polaroidItems.indices.contains(index) else {
-            return
-        }
+        guard draft.polaroids.indices.contains(index) else { return }
         draft.polaroids.remove(at: index)
-        polaroidItems.remove(at: index)
     }
 
     private func removeSticker(at index: Int) {
-        guard draft.stickers.indices.contains(index), stickerItems.indices.contains(index) else {
-            return
-        }
+        guard draft.stickers.indices.contains(index) else { return }
         draft.stickers.remove(at: index)
-        stickerItems.remove(at: index)
     }
 
     private func removeVideo(at index: Int) {
@@ -632,32 +628,31 @@ struct CreateCapsuleView: View {
         defer {
             if polaroidSelectionToken == token {
                 isProcessingPolaroids = false
+                polaroidItems = []
             }
-        }
-
-        guard !items.isEmpty else {
-            draft.polaroids = []
-            return
         }
 
         let existingCaptions = Dictionary(
             uniqueKeysWithValues: draft.polaroids.map { ($0.data, $0.caption) })
         var processed: [ProcessedVisualAsset] = []
+        var seenData = Set(draft.polaroids.map(\.data))
         for item in items {
             guard polaroidSelectionToken == token else { return }
 
             if let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .polaroid),
+                !seenData.contains(loadedAsset.data),
                 let asset = ProcessedVisualAsset(
                     data: loadedAsset.data,
                     caption: existingCaptions[loadedAsset.data] ?? ""
                 )
             {
                 processed.append(asset)
+                seenData.insert(loadedAsset.data)
             }
         }
 
         guard polaroidSelectionToken == token else { return }
-        draft.polaroids = processed
+        draft.polaroids.append(contentsOf: processed)
     }
 
     @MainActor
@@ -666,28 +661,27 @@ struct CreateCapsuleView: View {
         defer {
             if stickerSelectionToken == token {
                 isProcessingSticker = false
+                stickerItems = []
             }
         }
 
-        guard !items.isEmpty else {
-            draft.stickers = []
-            return
-        }
-
         var processed: [ProcessedVisualAsset] = []
+        var seenData = Set(draft.stickers.map(\.data))
         for item in items {
             guard stickerSelectionToken == token else { return }
 
             if let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
+                !seenData.contains(loadedAsset.data),
                 let asset = ProcessedVisualAsset(data: loadedAsset.data),
                 stickerSelectionToken == token
             {
                 processed.append(asset)
+                seenData.insert(loadedAsset.data)
             }
         }
 
         guard stickerSelectionToken == token else { return }
-        draft.stickers = processed
+        draft.stickers.append(contentsOf: processed)
     }
 
     @MainActor
@@ -781,36 +775,5 @@ struct CreateCapsuleView: View {
             deleteVideoFile(at: url)
         }
         draft.videoMemories = processed
-    }
-}
-
-private struct MediaProcessingOverlay: View {
-    let message: String
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.18)
-                .ignoresSafeArea()
-
-            VStack(spacing: 18) {
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(EpochPalette.rose)
-
-                Text("Processing your memories")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(EpochPalette.ink)
-
-                Text(message)
-                    .font(.system(.body, design: .rounded))
-                    .foregroundStyle(EpochPalette.cocoa)
-            }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 30)
-            .background(Color.white.opacity(0.88))
-            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .shadow(color: EpochPalette.coral.opacity(0.18), radius: 24, y: 16)
-            .padding(28)
-        }
     }
 }

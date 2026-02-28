@@ -332,3 +332,36 @@ struct CardboardBoxSurface: View {
             }
     }
 }
+
+struct MediaProcessingOverlay: View {
+    let message: String
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .ignoresSafeArea()
+
+            VStack(spacing: 18) {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(EpochPalette.rose)
+
+                Text("Processing your memories")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundStyle(EpochPalette.ink)
+
+                Text(message)
+                    .font(.system(.body, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+            }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 30)
+            .background(Color.white.opacity(0.88))
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .shadow(color: EpochPalette.coral.opacity(0.18), radius: 24, y: 16)
+            .padding(28)
+        }
+        .allowsHitTesting(true)
+        .accessibilityElement(children: .combine)
+    }
+}

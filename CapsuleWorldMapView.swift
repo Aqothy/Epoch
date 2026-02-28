@@ -445,22 +445,29 @@ private struct CapsuleMapSelectionRow: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
+                    .lineLimit(2)
 
-                Text("Unlocks \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Label(
+                    capsule.unlockDate.formatted(date: .abbreviated, time: .omitted),
+                    systemImage: "calendar"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(EpochPalette.ink)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(EpochPalette.peach.opacity(0.34), in: Capsule())
             }
 
             Spacer(minLength: 8)
 
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(EpochPalette.cocoa.opacity(0.82))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(
-            Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            EpochPalette.peach.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

@@ -35,14 +35,15 @@ actor VisualMemoryProcessor {
             return nil
         }
 
+        let fallbackStickerData = pngData(from: sourceImage)
         let request = VNGenerateForegroundInstanceMaskRequest()
         let handler = VNImageRequestHandler(cgImage: sourceImage)
 
         do {
             try handler.perform([request])
-            guard let observation = request.results?.first else { return nil }
+            guard let observation = request.results?.first else { return fallbackStickerData }
             let instances = observation.allInstances
-            guard !instances.isEmpty else { return nil }
+            guard !instances.isEmpty else { return fallbackStickerData }
 
             let maskedBuffer = try observation.generateMaskedImage(
                 ofInstances: instances,
@@ -51,12 +52,12 @@ actor VisualMemoryProcessor {
             )
             let ciImage = CIImage(cvPixelBuffer: maskedBuffer)
             guard let maskedImage = context.createCGImage(ciImage, from: ciImage.extent) else {
-                return nil
+                return fallbackStickerData
             }
 
             return pngData(from: maskedImage)
         } catch {
-            return nil
+            return fallbackStickerData
         }
     }
 
