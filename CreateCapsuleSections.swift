@@ -698,8 +698,9 @@ struct CreateCapsuleVisionBoardSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 EpochSectionHeader(
                     eyebrow: "Cover",
-                    title: "Dress the capsule like a scrapbook shoebox",
-                    detail: "The front cover should look like something you would keep on a shelf."
+                    title: "Design the cover of your capsule",
+                    detail:
+                        "The front cover should look like something you would keep on a shelf (e.g vision board)."
                 )
 
                 if let coverImage {
@@ -710,13 +711,6 @@ struct CreateCapsuleVisionBoardSection: View {
                             .frame(maxWidth: .infinity)
                             .aspectRatio(4 / 3, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            .overlay(alignment: .bottomLeading) {
-                                EpochPill(
-                                    title: "Vision board cover",
-                                    systemImage: "heart.text.square.fill"
-                                )
-                                .padding(16)
-                            }
 
                         HStack(spacing: 12) {
                             Button("Edit cover") {

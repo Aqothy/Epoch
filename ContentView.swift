@@ -210,7 +210,7 @@ private struct CapsuleLibraryHero: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("MEMORY VAULT")
+                        Text("Epoch")
                             .font(.caption.weight(.bold))
                             .tracking(2)
                             .foregroundStyle(EpochPalette.rose)
