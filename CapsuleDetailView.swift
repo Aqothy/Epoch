@@ -54,7 +54,7 @@ struct CapsuleDetailView: View {
             if isRevealed {
                 revealBody
             } else {
-                ProgressView("Opening capsule...")
+                ProgressView("Opening box...")
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .foregroundStyle(EpochPalette.ink)
             }
@@ -107,17 +107,19 @@ struct CapsuleDetailView: View {
                     columns: [GridItem(.adaptive(minimum: 360), spacing: 20, alignment: .top)],
                     alignment: .center, spacing: 20
                 ) {
-                    if !capsule.audioPaths.isEmpty {
+                    if !capsule.resolvedAudioURLs.isEmpty {
                         EpochCard {
                             VStack(alignment: .leading, spacing: 14) {
                                 EpochSectionHeader(
                                     eyebrow: "Voice Memos",
-                                    title: "Echoes from the past",
+                                    title: "Messages from the past",
                                     detail:
                                         "Hit play to hear exactly how it sounded back then."
                                 )
 
-                                ForEach(Array(capsule.audioPaths.enumerated()), id: \.element) {
+                                ForEach(
+                                    Array(capsule.resolvedAudioURLs.enumerated()), id: \.element
+                                ) {
                                     index, url in
                                     VoiceMemoRow(
                                         index: index,
@@ -145,9 +147,9 @@ struct CapsuleDetailView: View {
                             VStack(alignment: .leading, spacing: 16) {
                                 EpochSectionHeader(
                                     eyebrow: "Jotted Thoughts",
-                                    title: "Paper fragments of your mind",
+                                    title: "Notes you left behind",
                                     detail:
-                                        "Because your future self definitely wants to know what you were thinking."
+                                        "Everything you wanted your future self to remember."
                                 )
 
                                 ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) {
@@ -157,10 +159,6 @@ struct CapsuleDetailView: View {
                                             ? EpochPalette.cream : EpochPalette.peach.opacity(0.8)
                                     ) {
                                         VStack(alignment: .leading, spacing: 8) {
-                                            Text("Note \(index + 1)")
-                                                .font(.system(.headline, design: .serif))
-                                                .foregroundStyle(EpochPalette.ink)
-
                                             Text(note)
                                                 .font(
                                                     .system(
@@ -190,9 +188,9 @@ struct CapsuleDetailView: View {
                         EpochCard {
                             VStack(alignment: .leading, spacing: 16) {
                                 EpochSectionHeader(
-                                    eyebrow: "Moving Pictures",
+                                    eyebrow: "Videos",
                                     title: "Moments in motion",
-                                    detail: "Re-live the scene exactly as it happened."
+                                    detail: "Watch the moment again."
                                 )
 
                                 LazyVStack(spacing: 18) {
@@ -208,9 +206,9 @@ struct CapsuleDetailView: View {
                         EpochCard {
                             VStack(alignment: .leading, spacing: 16) {
                                 EpochSectionHeader(
-                                    eyebrow: "Polaroids",
+                                    eyebrow: "Photos",
                                     title: "Frozen in time",
-                                    detail: "Flick through these tiny windows into your history."
+                                    detail: "Flip through the memories you saved."
                                 )
 
                                 ScrollView(.horizontal, showsIndicators: false) {
@@ -235,9 +233,9 @@ struct CapsuleDetailView: View {
                             VStack(alignment: .leading, spacing: 16) {
                                 EpochSectionHeader(
                                     eyebrow: "Stickers & Scraps",
-                                    title: "A dash of personality",
+                                    title: "Extra details",
                                     detail:
-                                        "The little scraps and badges you used to decorate this memory."
+                                        "The stickers and scraps you added to this memory."
                                 )
 
                                 ScrollView(.horizontal, showsIndicators: false) {
@@ -416,7 +414,7 @@ private struct CapsuleEventStoryCard: View {
                         }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Event captured")
+                        Text("Attached event")
                             .font(.caption.weight(.bold))
                             .tracking(1.8)
                             .foregroundStyle(EpochPalette.rose)

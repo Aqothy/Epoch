@@ -75,6 +75,8 @@ struct CreateCapsuleDraft {
             },
             stickerData: stickers.map(\.data),
             coverImageData: visionBoard.coverImageData,
+            audioFileNames: recordedAudioURLs.map(CapsuleMediaStorage.storedFileName),
+            videoFileNames: videoMemories.map(\.storageFileName),
             audioPaths: recordedAudioURLs,
             videoPaths: videoMemories.map(\.url)
         )
@@ -117,6 +119,10 @@ struct DraftVideoMemory: Identifiable {
     let url: URL
     let previewImage: UIImage
     let duration: TimeInterval
+
+    var storageFileName: String {
+        CapsuleMediaStorage.storedFileName(for: url)
+    }
 
     var durationLabel: String {
         VideoMemorySupport.formattedDuration(duration)

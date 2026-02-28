@@ -56,15 +56,15 @@ struct CreateCapsuleView: View {
 
     private var mediaProcessingMessage: String {
         if isProcessingPolaroids {
-            return "Developing polaroids..."
+            return "Preparing photos..."
         }
         if isProcessingSticker {
-            return "Cutting out stickers..."
+            return "Preparing stickers..."
         }
         if isProcessingVideos {
-            return "Spooling video memories..."
+            return "Importing videos..."
         }
-        return "Processing memories..."
+        return "Processing media..."
     }
 
     private var canSave: Bool {
@@ -94,7 +94,7 @@ struct CreateCapsuleView: View {
                     )
                 }
             }
-            .navigationTitle("New Capsule")
+            .navigationTitle("New Box")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -111,7 +111,7 @@ struct CreateCapsuleView: View {
                             .foregroundStyle(EpochPalette.cocoa)
                     }
 
-                    Button(isSealingCapsule ? "Sealing..." : "Seal Capsule") {
+                    Button(isSealingCapsule ? "Sealing..." : "Seal Box") {
                         saveCapsule()
                     }
                     .buttonStyle(EpochPrimaryButtonStyle())
@@ -155,8 +155,8 @@ struct CreateCapsuleView: View {
                     )
                 case .saveFailed:
                     Alert(
-                        title: Text("Unable to Save Capsule"),
-                        message: Text("The capsule could not be saved."),
+                        title: Text("Unable to Save Box"),
+                        message: Text("The box could not be saved."),
                         dismissButton: .cancel(Text("OK"))
                     )
                 }
@@ -351,14 +351,14 @@ struct CreateCapsuleView: View {
 
     private var saveHint: String {
         if draft.trimmedTitle.isEmpty {
-            return "Give the capsule a title first."
+            return "Give the box a title first."
         }
         if locationManager.isRequestingLocation {
             return "Capturing the burial location..."
         }
         if !draft.hasCapturedBurialLocation {
             return locationManager.errorMessage
-                ?? "Location permission is required to bury the capsule."
+                ?? "Location access is required to place this box here."
         }
         if isRecording {
             return "Stop recording before sealing."
@@ -540,17 +540,11 @@ struct CreateCapsuleView: View {
     }
 
     private func persistentAudioURL(for baseName: String, pathExtension: String) -> URL {
-        let directory =
-            FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        let sanitizedBaseName =
-            baseName
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ":", with: "-")
-            .replacingOccurrences(of: "/", with: "-")
-        let fallbackName = sanitizedBaseName.isEmpty ? "voice-memo" : sanitizedBaseName
-        return directory.appendingPathComponent("\(fallbackName)-\(UUID().uuidString)")
-            .appendingPathExtension(pathExtension)
+        CapsuleMediaStorage.persistentURL(
+            for: baseName,
+            pathExtension: pathExtension,
+            kind: .audio
+        )
     }
 
     private func deleteAudioFile(at url: URL) {
@@ -572,18 +566,11 @@ struct CreateCapsuleView: View {
     }
 
     private func persistentVideoURL(for baseName: String, pathExtension: String) -> URL {
-        let directory =
-            FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        let sanitizedBaseName =
-            baseName
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ":", with: "-")
-            .replacingOccurrences(of: "/", with: "-")
-        let fallbackName = sanitizedBaseName.isEmpty ? "video-memory" : sanitizedBaseName
-        let safeExtension = pathExtension.isEmpty ? "mov" : pathExtension
-        return directory.appendingPathComponent("\(fallbackName)-\(UUID().uuidString)")
-            .appendingPathExtension(safeExtension)
+        CapsuleMediaStorage.persistentURL(
+            for: baseName,
+            pathExtension: pathExtension,
+            kind: .video
+        )
     }
 
     private func deleteVideoFile(at url: URL) {

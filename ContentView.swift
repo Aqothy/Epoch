@@ -25,7 +25,7 @@ struct ContentView: View {
                 presentedSheet = .createCapsule
             }
             .tabItem {
-                Label("Capsules", systemImage: "shippingbox")
+                Label("Boxes", systemImage: "shippingbox")
             }
             .tag(AppTab.capsules)
 
@@ -101,7 +101,7 @@ private struct CapsuleLibraryView: View {
                             CapsuleEmptyState()
                         } else {
                             Picker(
-                                "Capsule filter",
+                                "Box filter",
                                 selection: $selectedFilter.animation(
                                     .spring(response: 0.3, dampingFraction: 0.8))
                             ) {
@@ -122,7 +122,7 @@ private struct CapsuleLibraryView: View {
                                     .foregroundStyle(EpochPalette.rose.opacity(0.5))
                                     Text(
                                         selectedFilter == .unopened
-                                            ? "No sealed capsules" : "No opened capsules yet"
+                                            ? "No sealed boxes" : "No opened boxes yet"
                                     )
                                     .font(.system(.body, design: .rounded))
                                     .foregroundStyle(EpochPalette.cocoa)
@@ -160,7 +160,7 @@ private struct CapsuleLibraryView: View {
                 )
             }
             .alert(
-                "Capsule not ready",
+                "Box not ready",
                 isPresented: Binding(
                     get: { lockedCapsulePendingConfirmation != nil },
                     set: { isPresented in
@@ -177,7 +177,7 @@ private struct CapsuleLibraryView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { capsule in
                 Text(
-                    "\"\(capsule.title)\" is locked until \(capsule.unlockDate.formatted(date: .complete, time: .omitted)). Are you sure you want to open it now?"
+                    "\"\(capsule.title)\" stays locked until \(capsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
                 )
             }
         }
@@ -246,7 +246,7 @@ private struct CapsuleLibraryHero: View {
                 .font(.system(.body, design: .rounded))
                 .foregroundStyle(EpochPalette.cocoa)
 
-                Button("Create a capsule", action: onCreateCapsule)
+                Button("Create a box", action: onCreateCapsule)
                     .buttonStyle(EpochPrimaryButtonStyle())
             }
         }
@@ -268,7 +268,7 @@ private struct CapsuleEmptyState: View {
                 }
 
                 VStack(spacing: 8) {
-                    Text("No capsules yet")
+                    Text("No boxes yet")
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .foregroundStyle(EpochPalette.ink)
 

@@ -34,6 +34,8 @@ class TimeCapsule {
     var polaroidCaptions: [String]
     var stickerData: [Data]
     var coverImageData: Data?
+    var audioFileNames: [String]
+    var videoFileNames: [String]
     var audioPaths: [URL]
     var videoPaths: [URL]
 
@@ -63,9 +65,25 @@ class TimeCapsule {
     }
 
     var videoMemories: [CapsuleVideoMemory] {
-        videoPaths.enumerated().map { index, url in
+        resolvedVideoURLs.enumerated().map { index, url in
             CapsuleVideoMemory(id: index, url: url)
         }
+    }
+
+    var resolvedAudioURLs: [URL] {
+        CapsuleMediaStorage.resolveURLs(
+            fileNames: audioFileNames,
+            legacyURLs: audioPaths,
+            kind: .audio
+        )
+    }
+
+    var resolvedVideoURLs: [URL] {
+        CapsuleMediaStorage.resolveURLs(
+            fileNames: videoFileNames,
+            legacyURLs: videoPaths,
+            kind: .video
+        )
     }
 
     var locationSummary: String? {
@@ -96,6 +114,8 @@ class TimeCapsule {
         polaroidCaptions: [String] = [],
         stickerData: [Data] = [],
         coverImageData: Data? = nil,
+        audioFileNames: [String] = [],
+        videoFileNames: [String] = [],
         audioPaths: [URL] = [],
         videoPaths: [URL] = []
     ) {
@@ -115,6 +135,10 @@ class TimeCapsule {
         self.polaroidCaptions = polaroidCaptions
         self.stickerData = stickerData
         self.coverImageData = coverImageData
+        self.audioFileNames =
+            audioFileNames.isEmpty ? audioPaths.map(\.lastPathComponent) : audioFileNames
+        self.videoFileNames =
+            videoFileNames.isEmpty ? videoPaths.map(\.lastPathComponent) : videoFileNames
         self.audioPaths = audioPaths
         self.videoPaths = videoPaths
     }

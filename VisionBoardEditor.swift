@@ -263,9 +263,9 @@ struct VisionBoardEditorView: View {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
                     eyebrow: "Vision Board",
-                    title: "Build the cover of your capsule",
+                    title: "Build your box cover",
                     detail:
-                        "Layer photos, stickers, words, and sketch marks until the cover looks like a keepsake, not a default editor."
+                        "Layer photos, stickers, words, and sketch marks until the cover feels like a keepsake."
                 )
 
                 VisionBoardCanvas(
@@ -286,7 +286,7 @@ struct VisionBoardEditorView: View {
                     .foregroundStyle(EpochPalette.ink)
 
                 Text(
-                    "Base photo is optional. Drag, pinch, and rotate text, photos, and stickers. Turn on Draw to sketch directly with your finger."
+                    "A base photo is optional. Drag, pinch, and rotate text, photos, and stickers. Turn on Draw to sketch with your finger."
                 )
                 .font(.system(.footnote, design: .rounded))
                 .foregroundStyle(EpochPalette.cocoa)

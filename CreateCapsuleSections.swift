@@ -66,13 +66,13 @@ struct CreateCapsuleHeroCard: View {
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
-                    TextField("Name this capsule...", text: $title)
+                    TextField("Name this box...", text: $title)
                         .font(.system(size: 22, weight: .semibold, design: .rounded))
                         .foregroundStyle(EpochPalette.ink)
                         .focused($focusedField, equals: .title)
 
                     TextField(
-                        "Describe the feeling, the era, or why this capsule matters...",
+                        "Describe the feeling, the era, or why this box matters...",
                         text: $description, axis: .vertical
                     )
                     .font(.system(.body, design: .rounded))
@@ -99,7 +99,7 @@ struct CreateCapsuleHeroCard: View {
 
                         EpochPill(
                             title: isRequestingLocation
-                                ? "Burying here..." : (locationSummary ?? "Locating burial spot"),
+                                ? "Saving this spot..." : (locationSummary ?? "Finding your spot"),
                             systemImage: "location.fill"
                         )
                     }
@@ -196,7 +196,7 @@ struct CreateCapsuleEventSection: View {
                 EpochSectionHeader(
                     eyebrow: "Context",
                     title: "Tie it to a specific moment",
-                    detail: "Link this capsule to a concert, a birthday, or a big milestone."
+                    detail: "Link this box to a concert, a birthday, or a big milestone."
                 )
 
                 Button(action: onPickEvent) {
@@ -209,7 +209,7 @@ struct CreateCapsuleEventSection: View {
                             .font(.system(.headline, design: .rounded))
                             Text(
                                 selectedEventSummary
-                                    ?? "Give this capsule an event that will instantly bring the era back."
+                                    ?? "Give this box an event that instantly brings the moment back."
                             )
                             .font(.system(.subheadline, design: .rounded))
                             .foregroundStyle(EpochPalette.cocoa)
@@ -243,9 +243,9 @@ struct CreateCapsuleLocationSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 EpochSectionHeader(
                     eyebrow: "Burial",
-                    title: "Bury it right where you stand",
+                    title: "Save the spot",
                     detail:
-                        "The capsule will be locked to this exact geographic spot."
+                        "This box will be tied to this exact location."
                 )
 
                 HStack(alignment: .top, spacing: 14) {
@@ -275,7 +275,7 @@ struct CreateCapsuleLocationSection: View {
                     Spacer()
                 }
 
-                Button("Refresh burial spot") {
+                Button("Refresh location") {
                     EpochHaptics.tap()
                     onRefreshLocation()
                 }
@@ -292,12 +292,12 @@ struct CreateCapsuleLocationSection: View {
             return errorMessage
         }
         return isRequestingLocation
-            ? "Finding your current place..." : "Waiting on location permission"
+            ? "Finding your location..." : "Location permission needed"
     }
 
     private var locationDetail: String {
         if locationSummary != nil {
-            return "The burial location will be sealed into the capsule automatically."
+            return "This spot will be saved with the box automatically."
         }
         if errorMessage != nil {
             return "Try again after allowing location access."
@@ -345,14 +345,14 @@ struct CreateCapsuleAudioSection: View {
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(isRecording ? "Recording live..." : "Voice memo studio")
+                        Text(isRecording ? "Recording..." : "Voice memos")
                             .font(.system(.headline, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
 
                         Text(
                             isRecording
                                 ? "Recording in progress."
-                                : "Record now or import a favorite clip from your library."
+                                : "Record something now or import a clip from your library."
                         )
                         .font(.system(.footnote, design: .rounded))
                         .foregroundStyle(EpochPalette.cocoa)
@@ -458,13 +458,13 @@ struct CreateCapsuleVisualSection: View {
 
     private var processingStatusMessage: String? {
         if isProcessingPolaroids {
-            return "Developing polaroids..."
+            return "Preparing photos..."
         }
         if isProcessingSticker {
-            return "Cutting out stickers..."
+            return "Preparing stickers..."
         }
         if isProcessingVideos {
-            return "Spooling video memories..."
+            return "Importing videos..."
         }
         return nil
     }
@@ -474,8 +474,8 @@ struct CreateCapsuleVisualSection: View {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
                     eyebrow: "Memories",
-                    title: "Pack the visual evidence",
-                    detail: "Toss in some photos, silly stickers, and videos."
+                    title: "Add the visuals",
+                    detail: "Pull together the photos, stickers, and videos that define this moment."
                 )
 
                 ViewThatFits(in: .horizontal) {
@@ -584,7 +584,8 @@ struct CreateCapsuleVisualSection: View {
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(alignment: .top, spacing: 16) {
-                                ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
+                                ForEach(Array(videos.enumerated()), id: \.element.id) {
+                                    index, video in
                                     VStack(alignment: .leading, spacing: 12) {
                                         Button {
                                             EpochHaptics.tap()
@@ -708,15 +709,15 @@ struct CreateCapsuleVisionBoardSection: View {
                 HStack(alignment: .top, spacing: 12) {
                     EpochSectionHeader(
                         eyebrow: "Cover",
-                        title: "Design the cover of your capsule",
+                        title: "Design your box cover",
                         detail:
-                            "The front cover should look like something you would keep on a shelf (e.g vision board)."
+                            "Make the front feel like something worth keeping on a shelf."
                     )
 
                     Spacer(minLength: 12)
 
                     Label(
-                        hasVisionBoard ? "Cover saved" : "Make it pop",
+                        hasVisionBoard ? "Cover saved" : "Start designing",
                         systemImage: hasVisionBoard ? "checkmark.circle.fill" : "sparkles"
                     )
                     .font(.caption.weight(.bold))
@@ -777,14 +778,6 @@ struct CreateCapsuleVisionBoardSection: View {
 
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(
-                                        hasVisionBoard
-                                            ? "Keep shaping the front cover"
-                                            : "Build the front cover first"
-                                    )
-                                    .font(.system(.title3, design: .rounded).weight(.bold))
-                                    .foregroundStyle(EpochPalette.ink)
-
-                                    Text(
                                         "This is the first thing people will notice. Use photos, stickers, text, and drawings to make it feel like a keepsake."
                                     )
                                     .font(.system(.subheadline, design: .rounded))
@@ -799,7 +792,7 @@ struct CreateCapsuleVisionBoardSection: View {
                                     .foregroundStyle(EpochPalette.rose)
                             }
 
-                            Label("Open the cover studio", systemImage: "wand.and.stars")
+                            Label("Open the cover editor", systemImage: "wand.and.stars")
                                 .font(.system(.subheadline, design: .rounded).weight(.bold))
                                 .foregroundStyle(EpochPalette.ink)
                         }

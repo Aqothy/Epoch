@@ -12,13 +12,13 @@ struct CapsuleARExperienceView: View {
 
     @State private var hasPlacedCapsule = false
     @State private var isCompletingOpen = false
-    @State private var statusMessage = "Tap a flat surface to place the capsule."
+    @State private var statusMessage = "Tap a flat surface to place the box."
     @State private var holdProgress: Double = 0
 
     private var openPrompt: String {
         isUnlocked
-            ? "Hold the capsule to open it."
-            : "Hold the capsule for a preview opening."
+            ? "Hold the box to open it."
+            : "Hold the box for a quick preview."
     }
 
     var body: some View {
@@ -78,10 +78,6 @@ struct CapsuleARExperienceView: View {
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
-
-                Text(isUnlocked ? "AR opening" : "AR preview")
-                    .font(.system(.footnote, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.78))
             }
 
             Spacer(minLength: 12)
@@ -102,7 +98,7 @@ struct CapsuleARExperienceView: View {
                 .font(.system(.body, design: .rounded).weight(.semibold))
                 .foregroundStyle(.white)
 
-            Text(hasPlacedCapsule ? openPrompt : "Move slowly so ARKit can lock onto the room.")
+            Text(hasPlacedCapsule ? openPrompt : "Move slowly so ARKit can map the room.")
                 .font(.system(.footnote, design: .rounded))
                 .foregroundStyle(.white.opacity(0.78))
         }
@@ -139,7 +135,7 @@ private struct CapsuleARUnsupportedView: View {
             ContentUnavailableView(
                 "AR Not Available",
                 systemImage: "arkit",
-                description: Text("This device cannot run the AR capsule experience.")
+                description: Text("This device cannot run the AR box experience.")
             )
             .foregroundStyle(.white)
             .padding(24)
@@ -224,7 +220,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
 
             arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
-            parent.onStatusMessageChanged("Tap a floor or table to place your capsule.")
+            parent.onStatusMessageChanged("Tap a floor or table to place your box.")
             parent.onPlacementStateChanged(false)
         }
 
@@ -373,7 +369,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             isOpeningCapsule = false
 
             parent.onPlacementStateChanged(true)
-            parent.onStatusMessageChanged("Hold the capsule to open it.")
+            parent.onStatusMessageChanged("Hold the box to open it.")
         }
 
         @MainActor
@@ -443,7 +439,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             guard let capsuleEntity else { return }
 
             isOpeningCapsule = true
-            parent.onStatusMessageChanged("Opening capsule...")
+            parent.onStatusMessageChanged("Opening box...")
             EpochHaptics.emphasis()
 
             if let lidPivotEntity {
@@ -571,7 +567,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             switch camera.trackingState {
             case .normal:
                 if capsuleAnchor == nil {
-                    message = "Tap a floor or table to place your capsule."
+                    message = "Tap a floor or table to place your box."
                 } else {
                     return
                 }

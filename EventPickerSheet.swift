@@ -63,7 +63,7 @@ struct EventPickerSheet: View {
         onSelect(
             CapsuleEventSelection(
                 title: title,
-                summary: "Event: \(title) on \(dateText)"
+                summary: "\(title) on \(dateText)"
             )
         )
         dismiss()

@@ -97,7 +97,7 @@ struct CapsuleWorldMapView: View {
                 .presentationSizing(.page)
             }
             .alert(
-                "Capsule not ready",
+                "Box not ready",
                 isPresented: Binding(
                     get: { lockedCapsulePendingConfirmation != nil },
                     set: { isPresented in
@@ -114,7 +114,7 @@ struct CapsuleWorldMapView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { capsule in
                 Text(
-                    "\"\(capsule.title)\" is locked until \(capsule.unlockDate.formatted(date: .complete, time: .omitted)). Are you sure you want to open it now?"
+                    "\"\(capsule.title)\" stays locked until \(capsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
                 )
             }
         }
@@ -195,13 +195,13 @@ private struct BuriedCapsulesEmptyState: View {
 
     private var copyBlock: some View {
         VStack(spacing: 10) {
-            Text("No Buried Capsules Yet")
+            Text("No buried boxes yet")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .foregroundStyle(EpochPalette.ink)
                 .multilineTextAlignment(.center)
 
             Text(
-                "The mole is still waiting for its first delivery. Create a capsule with a burial location to drop the first pin here."
+                "Create a box with a saved burial spot to drop the first pin here."
             )
             .font(.system(.body, design: .rounded))
             .foregroundStyle(EpochPalette.cocoa)
@@ -256,7 +256,7 @@ private struct BuriedCapsuleGroup: Identifiable {
     }
 
     var pinTitle: String {
-        capsules.count == 1 ? primaryCapsule.title : "\(capsules.count) Capsules"
+        capsules.count == 1 ? primaryCapsule.title : "\(capsules.count) boxes"
     }
 
     var locationSummary: String {
@@ -310,7 +310,7 @@ private struct CapsuleMapSelectionPanel: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(
                         group.capsules.count == 1
-                            ? group.primaryCapsule.title : "\(group.capsules.count) Capsules Here"
+                            ? group.primaryCapsule.title : "\(group.capsules.count) boxes here"
                     )
                     .font(.headline)
 
@@ -379,7 +379,7 @@ private struct CapsuleMapOfflinePreview: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Offline Burial Spot")
+                Text("Pinned location")
                     .font(.headline)
                     .foregroundStyle(EpochPalette.ink)
 
@@ -390,7 +390,7 @@ private struct CapsuleMapOfflinePreview: View {
 
                 Label(
                     group.capsules.count == 1
-                        ? "1 capsule pinned here" : "\(group.capsules.count) capsules pinned here",
+                        ? "1 box pinned here" : "\(group.capsules.count) boxes pinned here",
                     systemImage: "shippingbox.fill"
                 )
                 .font(.caption.weight(.semibold))
@@ -419,7 +419,7 @@ private struct CapsuleMapSummaryCard: View {
                 .tracking(1.2)
                 .foregroundStyle(EpochPalette.rose)
 
-            Text("\(buriedCount) capsules across \(locationCount) spots")
+            Text("\(buriedCount) boxes across \(locationCount) spots")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
         }
