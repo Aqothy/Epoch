@@ -215,7 +215,7 @@ struct VisionBoardEditorView: View {
                     }
                 }
             }
-            .navigationTitle("Vision Board")
+            .navigationTitle("Box cover")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -262,7 +262,7 @@ struct VisionBoardEditorView: View {
         EpochCard {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
-                    eyebrow: "Vision Board",
+                    eyebrow: "Box cover",
                     title: "Build your box cover",
                     detail:
                         "Layer photos, stickers, words, and sketch marks until the cover feels like a keepsake."
