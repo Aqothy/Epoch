@@ -132,6 +132,7 @@ private struct BuriedCapsulesEmptyState: View {
         }
         .frame(maxWidth: 420)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
     }
 
     private var moleArtwork: some View {
