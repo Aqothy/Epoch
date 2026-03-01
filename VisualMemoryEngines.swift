@@ -12,20 +12,12 @@ actor VisualMemoryProcessor {
     private let photoMaxPixelSize = 1_600
     private let stickerMaxPixelSize = 1_024
 
-    func makePhotoData(from imageData: Data) -> Data? {
+    func makePhotoData(from imageData: Data, compressionQuality: CGFloat = 0.76) -> Data? {
         guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize)
         else {
             return nil
         }
-        return jpegData(from: sourceImage, compressionQuality: 0.76)
-    }
-
-    func makePolaroidData(from imageData: Data) -> Data? {
-        guard let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: photoMaxPixelSize)
-        else {
-            return nil
-        }
-        return jpegData(from: sourceImage, compressionQuality: 0.78)
+        return jpegData(from: sourceImage, compressionQuality: compressionQuality)
     }
 
     func makeStickerData(from imageData: Data) -> Data? {

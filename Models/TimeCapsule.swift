@@ -48,6 +48,14 @@ class TimeCapsule {
         coordinate != nil
     }
 
+    var isDateUnlocked: Bool {
+        unlockDate <= Date()
+    }
+
+    var isSealed: Bool {
+        !isOpened && !isDateUnlocked
+    }
+
     var coverImage: UIImage? {
         guard let coverImageData else { return nil }
         return UIImage(data: coverImageData)

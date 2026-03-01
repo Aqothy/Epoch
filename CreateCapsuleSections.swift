@@ -126,12 +126,6 @@ struct CreateCapsuleNotesSection: View {
                     StickyNoteCard(tint: noteTint(for: index)) {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
-                                Text("Note \(index + 1)")
-                                    .font(.system(.headline, design: .serif))
-                                    .foregroundStyle(EpochPalette.ink)
-
-                                Spacer()
-
                                 if notes.count > 1 {
                                     Button("Remove") {
                                         EpochHaptics.tap()
@@ -475,7 +469,8 @@ struct CreateCapsuleVisualSection: View {
                 EpochSectionHeader(
                     eyebrow: "Memories",
                     title: "Add the visuals",
-                    detail: "Pull together the photos, stickers, and videos that define this moment."
+                    detail:
+                        "Pull together the photos, stickers, and videos that define this moment."
                 )
 
                 ViewThatFits(in: .horizontal) {
@@ -778,7 +773,7 @@ struct CreateCapsuleVisionBoardSection: View {
 
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(
-                                        "This is the first thing people will notice. Use photos, stickers, text, and drawings to make it feel like a keepsake."
+                                        "Use photos, stickers, text, and drawings to make it feel like a keepsake."
                                     )
                                     .font(.system(.subheadline, design: .rounded))
                                     .foregroundStyle(EpochPalette.cocoa)

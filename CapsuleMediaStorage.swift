@@ -33,6 +33,34 @@ enum CapsuleMediaKind {
 }
 
 enum CapsuleMediaStorage {
+    static func deleteFile(at url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    static func persistImportedFile(
+        from sourceURL: URL,
+        kind: CapsuleMediaKind,
+        accessSecurityScope: Bool = false
+    ) throws -> URL {
+        let didAccess = accessSecurityScope
+            ? sourceURL.startAccessingSecurityScopedResource() : false
+        defer {
+            if didAccess { sourceURL.stopAccessingSecurityScopedResource() }
+        }
+
+        let destinationURL = persistentURL(
+            for: sourceURL.deletingPathExtension().lastPathComponent,
+            pathExtension: sourceURL.pathExtension,
+            kind: kind
+        )
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            try FileManager.default.removeItem(at: destinationURL)
+        }
+        try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+        return destinationURL
+    }
+
     static func persistentURL(
         for baseName: String,
         pathExtension: String,

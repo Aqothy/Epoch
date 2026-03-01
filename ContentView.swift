@@ -159,26 +159,8 @@ private struct CapsuleLibraryView: View {
                     launchAction: selectedCapsuleTarget.launchAction
                 )
             }
-            .alert(
-                "Box not ready",
-                isPresented: Binding(
-                    get: { lockedCapsulePendingConfirmation != nil },
-                    set: { isPresented in
-                        if !isPresented {
-                            lockedCapsulePendingConfirmation = nil
-                        }
-                    }
-                ),
-                presenting: lockedCapsulePendingConfirmation
-            ) { capsule in
-                Button("Open Anyway", role: .destructive) {
-                    presentCapsule(capsule, launchAction: .forceOpenImmediately)
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { capsule in
-                Text(
-                    "\"\(capsule.title)\" stays locked until \(capsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
-                )
+            .lockedCapsuleAlert(capsule: $lockedCapsulePendingConfirmation) { capsule in
+                presentCapsule(capsule, launchAction: .forceOpenImmediately)
             }
         }
     }
@@ -297,7 +279,7 @@ private struct CapsuleRow: View {
         if capsule.isOpened {
             return "Opened"
         }
-        if capsule.unlockDate <= Date() {
+        if capsule.isDateUnlocked {
             return "Ready"
         }
         return "Sealed"
@@ -323,7 +305,7 @@ private struct CapsuleRow: View {
                         }
                 }
             }
-            .blur(radius: !capsule.isOpened && capsule.unlockDate > Date() ? 20 : 0)
+            .blur(radius: capsule.isSealed ? 20 : 0)
             .clipped()
 
             EpochShadeMeshFill()

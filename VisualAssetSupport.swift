@@ -24,10 +24,8 @@ enum VisualAssetLoader {
 
         let processedData: Data?
         switch style {
-        case .original:
+        case .original, .polaroid:
             processedData = await VisualMemoryProcessor.shared.makePhotoData(from: sourceData)
-        case .polaroid:
-            processedData = await VisualMemoryProcessor.shared.makePolaroidData(from: sourceData)
         case .sticker:
             processedData = await VisualMemoryProcessor.shared.makeStickerData(from: sourceData)
         }

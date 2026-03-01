@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import UIKit
 
@@ -31,8 +32,19 @@ struct CreateCapsuleDraft {
             .filter { !$0.isEmpty }
     }
 
+    var coordinate: CLLocationCoordinate2D? {
+        get {
+            guard let latitude, let longitude else { return nil }
+            return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        }
+        set {
+            latitude = newValue?.latitude
+            longitude = newValue?.longitude
+        }
+    }
+
     var hasCapturedBurialLocation: Bool {
-        latitude != nil && longitude != nil
+        coordinate != nil
     }
 
     var burialLocationSummary: String? {
@@ -42,20 +54,18 @@ struct CreateCapsuleDraft {
             return linkedLocationName
         }
 
-        guard let latitude, let longitude else { return nil }
-        return String(format: "%.4f°, %.4f°", latitude, longitude)
+        guard let coordinate else { return nil }
+        return TimeCapsule.formattedCoordinates(for: coordinate)
     }
 
     mutating func applyBurialLocation(_ location: CapsuleBurialLocation?) {
         linkedLocationName = location?.displayName
-        latitude = location?.latitude
-        longitude = location?.longitude
+        coordinate = location?.coordinate
     }
 
     mutating func clearBurialLocation() {
         linkedLocationName = nil
-        latitude = nil
-        longitude = nil
+        coordinate = nil
     }
 
     var capsule: TimeCapsule {

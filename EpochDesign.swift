@@ -42,11 +42,11 @@ struct EpochMeshBackground: View {
 struct EpochCoralMeshFill: View {
     var body: some View {
         LinearGradient(
-            stops: Array(
-                zip(EpochCoralGradient.uiColors, EpochCoralGradient.locations).map { color, location in
-                    Gradient.Stop(color: Color(uiColor: color), location: location)
-                }
-            ),
+            stops: [
+                .init(color: EpochPalette.peach, location: 0),
+                .init(color: EpochPalette.coral.opacity(0.9), location: 0.5),
+                .init(color: EpochPalette.rose.opacity(0.8), location: 1),
+            ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -87,33 +87,7 @@ struct EpochShadeMeshFill: View {
     }
 }
 
-struct EpochCardboardMeshFill: View {
-    var body: some View {
-        MeshGradient(
-            width: 3,
-            height: 3,
-            points: [
-                .init(0.0, 0.0), .init(0.46, 0.06), .init(1.0, 0.0),
-                .init(0.0, 0.52), .init(0.54, 0.48), .init(1.0, 0.46),
-                .init(0.0, 1.0), .init(0.42, 0.92), .init(1.0, 1.0),
-            ],
-            colors: [
-                Color(red: 226.0 / 255.0, green: 186.0 / 255.0, blue: 139.0 / 255.0),
-                Color(red: 213.0 / 255.0, green: 166.0 / 255.0, blue: 118.0 / 255.0),
-                Color(red: 198.0 / 255.0, green: 143.0 / 255.0, blue: 98.0 / 255.0),
-                Color(red: 221.0 / 255.0, green: 176.0 / 255.0, blue: 130.0 / 255.0),
-                Color(red: 204.0 / 255.0, green: 150.0 / 255.0, blue: 105.0 / 255.0),
-                Color(red: 184.0 / 255.0, green: 129.0 / 255.0, blue: 88.0 / 255.0),
-                Color(red: 214.0 / 255.0, green: 170.0 / 255.0, blue: 122.0 / 255.0),
-                Color(red: 194.0 / 255.0, green: 140.0 / 255.0, blue: 96.0 / 255.0),
-                Color(red: 174.0 / 255.0, green: 118.0 / 255.0, blue: 77.0 / 255.0),
-            ],
-            background: Color(red: 208.0 / 255.0, green: 156.0 / 255.0, blue: 111.0 / 255.0),
-            smoothsColors: true,
-            colorSpace: .perceptual
-        )
-    }
-}
+
 
 struct EpochCard<Content: View>: View {
     let content: Content
@@ -293,46 +267,6 @@ struct PolaroidFrame: View {
     }
 }
 
-struct CardboardBoxSurface: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: 30, style: .continuous)
-            .fill(Color.clear)
-            .overlay {
-                EpochCardboardMeshFill()
-                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .strokeBorder(
-                        Color(
-                            red: 154.0 / 255.0, green: 106.0 / 255.0, blue: 66.0 / 255.0,
-                            opacity: 0.24), lineWidth: 1.2)
-            }
-            .overlay {
-                VStack(spacing: 0) {
-                    Rectangle()
-                        .fill(Color.white.opacity(0.08))
-                        .frame(height: 1)
-                    Spacer()
-                    Rectangle()
-                        .fill(Color.black.opacity(0.08))
-                        .frame(height: 1)
-                }
-                .padding(.vertical, 18)
-            }
-            .overlay {
-                Canvas { context, size in
-                    for index in 0..<44 {
-                        let x = CGFloat(index % 11) * (size.width / 10.5)
-                        let y = CGFloat(index / 11) * (size.height / 3.7)
-                        let rect = CGRect(x: x, y: y, width: 1.2, height: 1.2)
-                        context.fill(Path(ellipseIn: rect), with: .color(Color.black.opacity(0.04)))
-                    }
-                }
-            }
-    }
-}
-
 struct MediaProcessingOverlay: View {
     let message: String
 
@@ -363,5 +297,30 @@ struct MediaProcessingOverlay: View {
         }
         .allowsHitTesting(true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    func lockedCapsuleAlert(
+        capsule: Binding<TimeCapsule?>,
+        onForceOpen: @escaping (TimeCapsule) -> Void
+    ) -> some View {
+        alert(
+            "Box not ready",
+            isPresented: Binding(
+                get: { capsule.wrappedValue != nil },
+                set: { if !$0 { capsule.wrappedValue = nil } }
+            ),
+            presenting: capsule.wrappedValue
+        ) { lockedCapsule in
+            Button("Open Anyway", role: .destructive) {
+                onForceOpen(lockedCapsule)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { lockedCapsule in
+            Text(
+                "\"\(lockedCapsule.title)\" stays locked until \(lockedCapsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
+            )
+        }
     }
 }

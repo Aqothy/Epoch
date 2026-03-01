@@ -6,6 +6,16 @@ struct CapsuleBurialLocation: Equatable {
     let latitude: Double
     let longitude: Double
     let displayName: String
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    init(coordinate: CLLocationCoordinate2D, displayName: String? = nil) {
+        latitude = coordinate.latitude
+        longitude = coordinate.longitude
+        self.displayName = displayName ?? TimeCapsule.formattedCoordinates(for: coordinate)
+    }
 }
 
 @MainActor
@@ -82,12 +92,7 @@ extension CapsuleLocationManager: CLLocationManagerDelegate {
             return
         }
 
-        let coordinate = location.coordinate
-        let capturedLocation = CapsuleBurialLocation(
-            latitude: coordinate.latitude,
-            longitude: coordinate.longitude,
-            displayName: TimeCapsule.formattedCoordinates(for: coordinate)
-        )
+        let capturedLocation = CapsuleBurialLocation(coordinate: location.coordinate)
 
         Task { @MainActor [weak self] in
             self?.capturedLocation = capturedLocation

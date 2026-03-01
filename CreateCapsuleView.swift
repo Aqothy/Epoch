@@ -69,9 +69,7 @@ struct CreateCapsuleView: View {
 
     private var canSave: Bool {
         !draft.trimmedTitle.isEmpty
-            && !isProcessingPolaroids
-            && !isProcessingSticker
-            && !isProcessingVideos
+            && !isProcessingMedia
             && !isRecording
             && !locationManager.isRequestingLocation
             && draft.hasCapturedBurialLocation
@@ -432,7 +430,7 @@ struct CreateCapsuleView: View {
         if videoItems.indices.contains(index) {
             videoItems.remove(at: index)
         }
-        deleteVideoFile(at: video.url)
+        CapsuleMediaStorage.deleteFile(at: video.url)
     }
 
     private func deleteAudio(_ url: URL) {
@@ -441,7 +439,7 @@ struct CreateCapsuleView: View {
         }
 
         draft.recordedAudioURLs.removeAll { $0 == url }
-        deleteAudioFile(at: url)
+        CapsuleMediaStorage.deleteFile(at: url)
     }
 
     @MainActor
@@ -495,10 +493,11 @@ struct CreateCapsuleView: View {
     }
 
     private func audioRecordingURL() -> URL {
-        persistentAudioURL(
+        CapsuleMediaStorage.persistentURL(
             for:
                 "voice-memo-\(Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)))",
-            pathExtension: "m4a"
+            pathExtension: "m4a",
+            kind: .audio
         )
     }
 
@@ -511,71 +510,14 @@ struct CreateCapsuleView: View {
         }
 
         do {
-            let importedURL = try persistImportedAudio(from: selectedURL)
+            let importedURL = try CapsuleMediaStorage.persistImportedFile(
+                from: selectedURL, kind: .audio, accessSecurityScope: true
+            )
             draft.recordedAudioURLs.append(importedURL)
             EpochHaptics.tap()
         } catch {
             presentedAlert = .voiceImportFailed
         }
-    }
-
-    private func persistImportedAudio(from sourceURL: URL) throws -> URL {
-        let accessedSecurityScope = sourceURL.startAccessingSecurityScopedResource()
-        defer {
-            if accessedSecurityScope {
-                sourceURL.stopAccessingSecurityScopedResource()
-            }
-        }
-
-        let destinationURL = persistentAudioURL(
-            for: sourceURL.deletingPathExtension().lastPathComponent,
-            pathExtension: sourceURL.pathExtension
-        )
-        if FileManager.default.fileExists(atPath: destinationURL.path) {
-            try FileManager.default.removeItem(at: destinationURL)
-        }
-
-        try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-        return destinationURL
-    }
-
-    private func persistentAudioURL(for baseName: String, pathExtension: String) -> URL {
-        CapsuleMediaStorage.persistentURL(
-            for: baseName,
-            pathExtension: pathExtension,
-            kind: .audio
-        )
-    }
-
-    private func deleteAudioFile(at url: URL) {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        try? FileManager.default.removeItem(at: url)
-    }
-
-    private func persistImportedVideo(from sourceURL: URL) throws -> URL {
-        let destinationURL = persistentVideoURL(
-            for: sourceURL.deletingPathExtension().lastPathComponent,
-            pathExtension: sourceURL.pathExtension
-        )
-        if FileManager.default.fileExists(atPath: destinationURL.path) {
-            try FileManager.default.removeItem(at: destinationURL)
-        }
-
-        try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-        return destinationURL
-    }
-
-    private func persistentVideoURL(for baseName: String, pathExtension: String) -> URL {
-        CapsuleMediaStorage.persistentURL(
-            for: baseName,
-            pathExtension: pathExtension,
-            kind: .video
-        )
-    }
-
-    private func deleteVideoFile(at url: URL) {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        try? FileManager.default.removeItem(at: url)
     }
 
     private func cleanupUnsavedMedia() {
@@ -589,16 +531,16 @@ struct CreateCapsuleView: View {
         }
 
         if let currentRecordingURL {
-            deleteAudioFile(at: currentRecordingURL)
+            CapsuleMediaStorage.deleteFile(at: currentRecordingURL)
             self.currentRecordingURL = nil
         }
 
         for url in draft.recordedAudioURLs {
-            deleteAudioFile(at: url)
+            CapsuleMediaStorage.deleteFile(at: url)
         }
 
         for video in draft.videoMemories {
-            deleteVideoFile(at: video.url)
+            CapsuleMediaStorage.deleteFile(at: video.url)
         }
 
         draft.recordedAudioURLs = []
@@ -682,7 +624,7 @@ struct CreateCapsuleView: View {
 
         guard !items.isEmpty else {
             for video in draft.videoMemories {
-                deleteVideoFile(at: video.url)
+                CapsuleMediaStorage.deleteFile(at: video.url)
             }
             draft.videoMemories = []
             return
@@ -703,7 +645,7 @@ struct CreateCapsuleView: View {
         var processed: [DraftVideoMemory] = []
         let cleanupAbandonedImports = {
             for url in retainedURLs.subtracting(previousURLs) {
-                deleteVideoFile(at: url)
+                CapsuleMediaStorage.deleteFile(at: url)
             }
         }
 
@@ -727,10 +669,12 @@ struct CreateCapsuleView: View {
             }
 
             do {
-                let persistedURL = try persistImportedVideo(from: pickedVideo.url)
-                deleteVideoFile(at: pickedVideo.url)
+                let persistedURL = try CapsuleMediaStorage.persistImportedFile(
+                    from: pickedVideo.url, kind: .video
+                )
+                CapsuleMediaStorage.deleteFile(at: pickedVideo.url)
                 guard videoSelectionToken == token else {
-                    deleteVideoFile(at: persistedURL)
+                    CapsuleMediaStorage.deleteFile(at: persistedURL)
                     cleanupAbandonedImports()
                     return
                 }
@@ -740,7 +684,7 @@ struct CreateCapsuleView: View {
                     url: persistedURL
                 )
                 guard videoSelectionToken == token else {
-                    deleteVideoFile(at: persistedURL)
+                    CapsuleMediaStorage.deleteFile(at: persistedURL)
                     cleanupAbandonedImports()
                     return
                 }
@@ -748,7 +692,7 @@ struct CreateCapsuleView: View {
                 processed.append(video)
                 retainedURLs.insert(persistedURL)
             } catch {
-                deleteVideoFile(at: pickedVideo.url)
+                CapsuleMediaStorage.deleteFile(at: pickedVideo.url)
                 continue
             }
         }
@@ -759,7 +703,7 @@ struct CreateCapsuleView: View {
         }
 
         for url in previousURLs.subtracting(retainedURLs) {
-            deleteVideoFile(at: url)
+            CapsuleMediaStorage.deleteFile(at: url)
         }
         draft.videoMemories = processed
     }

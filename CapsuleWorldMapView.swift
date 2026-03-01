@@ -96,26 +96,8 @@ struct CapsuleWorldMapView: View {
                 }
                 .presentationSizing(.page)
             }
-            .alert(
-                "Box not ready",
-                isPresented: Binding(
-                    get: { lockedCapsulePendingConfirmation != nil },
-                    set: { isPresented in
-                        if !isPresented {
-                            lockedCapsulePendingConfirmation = nil
-                        }
-                    }
-                ),
-                presenting: lockedCapsulePendingConfirmation
-            ) { capsule in
-                Button("Open Anyway", role: .destructive) {
-                    presentCapsule(capsule, launchAction: .forceOpenImmediately)
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { capsule in
-                Text(
-                    "\"\(capsule.title)\" stays locked until \(capsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
-                )
+            .lockedCapsuleAlert(capsule: $lockedCapsulePendingConfirmation) { capsule in
+                presentCapsule(capsule, launchAction: .forceOpenImmediately)
             }
         }
     }
@@ -125,7 +107,7 @@ struct CapsuleWorldMapView: View {
 
         if capsule.isOpened {
             presentCapsule(capsule, launchAction: .none)
-        } else if capsule.unlockDate <= Date() {
+        } else if capsule.isDateUnlocked {
             presentCapsule(capsule, launchAction: .openImmediately)
         } else {
             lockedCapsulePendingConfirmation = capsule
@@ -138,40 +120,7 @@ struct CapsuleWorldMapView: View {
     }
 
     private func updateCameraPosition() {
-        guard !buriedCapsuleGroups.isEmpty else {
-            cameraPosition = .automatic
-            return
-        }
-
-        let coordinates = buriedCapsuleGroups.map(\.coordinate)
-        guard let firstCoordinate = coordinates.first else {
-            cameraPosition = .automatic
-            return
-        }
-
-        guard coordinates.count > 1 else {
-            cameraPosition = .region(
-                MKCoordinateRegion(
-                    center: firstCoordinate,
-                    span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)
-                )
-            )
-            return
-        }
-
-        let latitudes = coordinates.map(\.latitude)
-        let longitudes = coordinates.map(\.longitude)
-
-        let center = CLLocationCoordinate2D(
-            latitude: (latitudes.min()! + latitudes.max()!) / 2,
-            longitude: (longitudes.min()! + longitudes.max()!) / 2
-        )
-        let span = MKCoordinateSpan(
-            latitudeDelta: max(0.08, (latitudes.max()! - latitudes.min()!) * 1.6),
-            longitudeDelta: max(0.08, (longitudes.max()! - longitudes.min()!) * 1.6)
-        )
-
-        cameraPosition = .region(MKCoordinateRegion(center: center, span: span))
+        cameraPosition = buriedCapsuleGroups.map(\.coordinate).cameraPosition
     }
 }
 
@@ -239,12 +188,9 @@ private struct BuriedCapsuleGroup: Identifiable {
         self.capsules = capsules.sorted { $0.creationDate > $1.creationDate }
 
         let coordinates = capsules.compactMap(\.coordinate)
-        guard !coordinates.isEmpty else { return nil }
+        guard let coordinate = coordinates.averageCoordinate else { return nil }
 
-        coordinate = CLLocationCoordinate2D(
-            latitude: coordinates.map(\.latitude).reduce(0, +) / Double(coordinates.count),
-            longitude: coordinates.map(\.longitude).reduce(0, +) / Double(coordinates.count)
-        )
+        self.coordinate = coordinate
     }
 
     var id: String {
@@ -261,6 +207,49 @@ private struct BuriedCapsuleGroup: Identifiable {
 
     var locationSummary: String {
         primaryCapsule.locationSummary ?? TimeCapsule.formattedCoordinates(for: coordinate)
+    }
+}
+
+private extension Collection where Element == CLLocationCoordinate2D {
+    var averageCoordinate: CLLocationCoordinate2D? {
+        guard !isEmpty else { return nil }
+
+        let totals = reduce(into: (latitude: 0.0, longitude: 0.0, count: 0)) { totals, coordinate in
+            totals.latitude += coordinate.latitude
+            totals.longitude += coordinate.longitude
+            totals.count += 1
+        }
+
+        return CLLocationCoordinate2D(
+            latitude: totals.latitude / Double(totals.count),
+            longitude: totals.longitude / Double(totals.count)
+        )
+    }
+
+    var cameraPosition: MapCameraPosition {
+        guard let first else { return .automatic }
+
+        if count == 1 {
+            return .region(
+                MKCoordinateRegion(
+                    center: first,
+                    latitudinalMeters: 8_000,
+                    longitudinalMeters: 8_000
+                )
+            )
+        }
+
+        guard let mapRect else { return .automatic }
+        return .rect(mapRect)
+    }
+
+    private var mapRect: MKMapRect? {
+        guard !isEmpty else { return nil }
+
+        return reduce(into: MKMapRect.null) { rect, coordinate in
+            let pointRect = MKMapRect(origin: MKMapPoint(coordinate), size: MKMapSize())
+            rect = rect.isNull ? pointRect : rect.union(pointRect)
+        }
     }
 }
 
@@ -496,14 +485,25 @@ private struct CapsuleMapRowThumbnail: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
 
-                    Image(systemName: capsule.isOpened ? "shippingbox.fill" : "lock.circle.fill")
+                    Image(systemName: capsule.isSealed ? "lock.circle.fill" : "shippingbox.fill")
                         .font(.title3)
                         .foregroundStyle(Color.white.opacity(0.96))
                 }
             }
         }
+        .blur(radius: capsule.isSealed ? 20 : 0)
         .frame(width: 42, height: 42)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            if capsule.isSealed {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .padding(4)
+                    .background(Color.white, in: Circle())
+                    .offset(x: 4, y: -4)
+            }
+        }
         .onChange(of: capsule.coverImageData) { _, newValue in
             coverImage = newValue.flatMap(UIImage.init(data:))
         }
