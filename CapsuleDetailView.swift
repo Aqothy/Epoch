@@ -101,7 +101,11 @@ struct CapsuleDetailView: View {
     private var revealBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                CapsuleRevealHero(capsule: capsule, coverImage: coverImage)
+                CapsuleRevealHero(
+                    capsule: capsule,
+                    coverImage: coverImage,
+                    onReplayInAR: beginReplayExperience
+                )
 
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 360), spacing: 20, alignment: .top)],
@@ -288,6 +292,14 @@ struct CapsuleDetailView: View {
         }
     }
 
+    private func beginReplayExperience() {
+        audioPlayback.stopPlayback()
+        bypassesUnlockRequirement = true
+        shouldDismissAfterCancelledOpen = false
+        isPresentingARExperience = true
+        EpochHaptics.tap()
+    }
+
     private func handleCapsuleTapFromAR() {
         isPresentingARExperience = false
 
@@ -328,6 +340,7 @@ private struct CapsuleVideoMemoryCard: View {
 private struct CapsuleRevealHero: View {
     let capsule: TimeCapsule
     let coverImage: UIImage?
+    let onReplayInAR: () -> Void
 
     var body: some View {
         EpochCard(padding: 0) {
@@ -379,6 +392,9 @@ private struct CapsuleRevealHero: View {
                         .opacity(0.5)
 
                     CapsuleMetaGrid(capsule: capsule)
+
+                    Button("Replay in AR", systemImage: "arkit", action: onReplayInAR)
+                        .buttonStyle(EpochPrimaryButtonStyle())
                 }
                 .padding(22)
             }
