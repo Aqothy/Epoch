@@ -117,10 +117,8 @@ struct CapsuleDetailView: View {
                                         "Hit play to hear exactly how it sounded back then."
                                 )
 
-                                ForEach(
-                                    Array(capsule.resolvedAudioURLs.enumerated()), id: \.element
-                                ) {
-                                    index, url in
+                                ForEach(capsule.resolvedAudioURLs.indices, id: \.self) { index in
+                                    let url = capsule.resolvedAudioURLs[index]
                                     VoiceMemoRow(
                                         index: index,
                                         url: url,
@@ -152,8 +150,8 @@ struct CapsuleDetailView: View {
                                         "Everything you wanted your future self to remember."
                                 )
 
-                                ForEach(Array(capsule.textNotes.enumerated()), id: \.offset) {
-                                    index, note in
+                                ForEach(capsule.textNotes.indices, id: \.self) { index in
+                                    let note = capsule.textNotes[index]
                                     StickyNoteCard(
                                         tint: index.isMultiple(of: 2)
                                             ? EpochPalette.cream : EpochPalette.peach.opacity(0.8)
@@ -211,7 +209,7 @@ struct CapsuleDetailView: View {
                                     detail: "Flip through the memories you saved."
                                 )
 
-                                ScrollView(.horizontal, showsIndicators: false) {
+                                ScrollView(.horizontal) {
                                     HStack(alignment: .top, spacing: 18) {
                                         ForEach(polaroidMemories) { memory in
                                             PolaroidFrame(
@@ -224,6 +222,7 @@ struct CapsuleDetailView: View {
                                     .padding(.vertical, 14)
                                     .padding(.horizontal, 16)
                                 }
+                                .scrollIndicators(.hidden)
                             }
                         }
                     }
@@ -238,10 +237,10 @@ struct CapsuleDetailView: View {
                                         "The stickers and scraps you added to this memory."
                                 )
 
-                                ScrollView(.horizontal, showsIndicators: false) {
+                                ScrollView(.horizontal) {
                                     HStack(spacing: 14) {
-                                        ForEach(Array(stickerImages.enumerated()), id: \.offset) {
-                                            index, image in
+                                        ForEach(stickerImages.indices, id: \.self) { index in
+                                            let image = stickerImages[index]
                                             Image(uiImage: image)
                                                 .resizable()
                                                 .scaledToFit()
@@ -263,6 +262,7 @@ struct CapsuleDetailView: View {
                                     }
                                     .padding(.vertical, 8)
                                 }
+                                .scrollIndicators(.hidden)
                             }
                         }
                     }

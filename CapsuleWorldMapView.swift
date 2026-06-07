@@ -22,18 +22,24 @@ struct CapsuleWorldMapView: View {
     }
 
     private var buriedCapsuleGroups: [BuriedCapsuleGroup] {
-        let groupedCapsules = Dictionary(grouping: buriedCapsules) { capsule in
-            BuriedCapsuleGroup.Key(coordinate: capsule.coordinate!)
+        let keyedCapsules = buriedCapsules.compactMap { capsule -> (BuriedCapsuleGroup.Key, TimeCapsule)? in
+            guard let coordinate = capsule.coordinate else { return nil }
+            return (BuriedCapsuleGroup.Key(coordinate: coordinate), capsule)
         }
+        let groupedCapsules = Dictionary(grouping: keyedCapsules, by: \.0)
 
         return
             groupedCapsules
-            .compactMap { key, capsulesAtLocation in
-                BuriedCapsuleGroup(key: key, capsules: capsulesAtLocation)
+            .compactMap { key, keyedCapsulesAtLocation in
+                BuriedCapsuleGroup(key: key, capsules: keyedCapsulesAtLocation.map(\.1))
             }
             .sorted { left, right in
                 left.primaryCapsule.creationDate > right.primaryCapsule.creationDate
             }
+    }
+
+    private var buriedCapsuleCoordinates: [CLLocationCoordinate2D] {
+        buriedCapsuleGroups.map(\.coordinate)
     }
 
     var body: some View {
@@ -120,7 +126,7 @@ struct CapsuleWorldMapView: View {
     }
 
     private func updateCameraPosition() {
-        cameraPosition = buriedCapsuleGroups.map(\.coordinate).cameraPosition
+        cameraPosition = buriedCapsuleCoordinates.cameraPosition
     }
 }
 

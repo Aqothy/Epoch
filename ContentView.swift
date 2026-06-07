@@ -20,20 +20,16 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            CapsuleLibraryView(capsules: capsules) {
-                EpochHaptics.tap()
-                presentedSheet = .createCapsule
-            }
-            .tabItem {
-                Label("Boxes", systemImage: "shippingbox")
-            }
-            .tag(AppTab.capsules)
-
-            CapsuleWorldMapView(capsules: capsules)
-                .tabItem {
-                    Label("Map", systemImage: "map")
+            Tab("Boxes", systemImage: "shippingbox", value: .capsules) {
+                CapsuleLibraryView(capsules: capsules) {
+                    EpochHaptics.tap()
+                    presentedSheet = .createCapsule
                 }
-                .tag(AppTab.worldMap)
+            }
+
+            Tab("Map", systemImage: "map", value: .worldMap) {
+                CapsuleWorldMapView(capsules: capsules)
+            }
         }
         .tint(EpochPalette.rose)
         .sheet(item: $presentedSheet) { destination in

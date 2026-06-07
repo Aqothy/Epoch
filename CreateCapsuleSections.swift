@@ -122,7 +122,8 @@ struct CreateCapsuleNotesSection: View {
                     detail: "Jot down your thoughts, predictions, or inside jokes."
                 )
 
-                ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
+                ForEach(notes.indices, id: \.self) { index in
+                    let note = notes[index]
                     StickyNoteCard(tint: noteTint(for: index)) {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -369,8 +370,8 @@ struct CreateCapsuleAudioSection: View {
 
                 if !recordedAudioURLs.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(recordedAudioURLs.enumerated()), id: \.element) {
-                            index, url in
+                        ForEach(recordedAudioURLs.indices, id: \.self) { index in
+                            let url = recordedAudioURLs[index]
                             CreateCapsuleAudioPreviewRow(
                                 title: "Memo \(index + 1)",
                                 isPlaying: activeAudioURL == url && isAudioPlaying,
@@ -526,10 +527,10 @@ struct CreateCapsuleVisualSection: View {
                 }
 
                 if !polaroids.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 16) {
-                            ForEach(Array(polaroids.enumerated()), id: \.element.id) {
-                                index, polaroid in
+                            ForEach(polaroids.indices, id: \.self) { index in
+                                let polaroid = polaroids[index]
                                 VStack(alignment: .leading, spacing: 12) {
                                     PolaroidFrame(
                                         image: polaroid.previewImage,
@@ -569,6 +570,7 @@ struct CreateCapsuleVisualSection: View {
                         .padding(.leading, 20)
                         .padding(.trailing, 4)
                     }
+                    .scrollIndicators(.hidden)
                 }
 
                 if !videos.isEmpty {
@@ -577,10 +579,10 @@ struct CreateCapsuleVisualSection: View {
                             .font(.system(.headline, design: .rounded))
                             .foregroundStyle(EpochPalette.ink)
 
-                        ScrollView(.horizontal, showsIndicators: false) {
+                        ScrollView(.horizontal) {
                             HStack(alignment: .top, spacing: 16) {
-                                ForEach(Array(videos.enumerated()), id: \.element.id) {
-                                    index, video in
+                                ForEach(videos.indices, id: \.self) { index in
+                                    let video = videos[index]
                                     VStack(alignment: .leading, spacing: 12) {
                                         Button {
                                             EpochHaptics.tap()
@@ -608,6 +610,7 @@ struct CreateCapsuleVisualSection: View {
                             .padding(.leading, 20)
                             .padding(.trailing, 4)
                         }
+                        .scrollIndicators(.hidden)
                     }
                 }
 
@@ -618,8 +621,8 @@ struct CreateCapsuleVisualSection: View {
                             .foregroundStyle(EpochPalette.ink)
 
                         LazyVGrid(columns: stickerColumns, alignment: .leading, spacing: 14) {
-                            ForEach(Array(stickers.enumerated()), id: \.element.id) {
-                                index, sticker in
+                            ForEach(stickers.indices, id: \.self) { index in
+                                let sticker = stickers[index]
                                 VStack(spacing: 10) {
                                     Image(uiImage: sticker.previewImage)
                                         .resizable()

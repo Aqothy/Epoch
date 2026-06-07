@@ -69,7 +69,7 @@ enum CapsuleMediaStorage {
         let safeBaseName = sanitizedBaseName(baseName, fallback: kind.fallbackFileName)
         let safeExtension = pathExtension.isEmpty ? kind.defaultPathExtension : pathExtension
         return directoryURL(for: kind)
-            .appendingPathComponent("\(safeBaseName)-\(UUID().uuidString)")
+            .appending(path: "\(safeBaseName)-\(UUID().uuidString)")
             .appendingPathExtension(safeExtension)
     }
 
@@ -77,31 +77,16 @@ enum CapsuleMediaStorage {
         url.lastPathComponent
     }
 
-    static func resolveURLs(
-        fileNames: [String],
-        legacyURLs: [URL],
-        kind: CapsuleMediaKind
-    ) -> [URL] {
-        let names = fileNames.isEmpty ? legacyURLs.map(\.lastPathComponent) : fileNames
-
-        return names.enumerated().map { index, fileName in
-            resolveURL(
-                fileName: fileName,
-                legacyURL: legacyURLs.indices.contains(index) ? legacyURLs[index] : nil,
-                kind: kind
-            )
+    static func resolveURLs(fileNames: [String], kind: CapsuleMediaKind) -> [URL] {
+        fileNames.map { fileName in
+            resolveURL(fileName: fileName, kind: kind)
         }
     }
 
     static func directoryURL(for kind: CapsuleMediaKind) -> URL {
-        let rootDirectory =
-            FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-
-        let directory = rootDirectory
-            .appendingPathComponent("EpochMedia", isDirectory: true)
-            .appendingPathComponent(kind.directoryName, isDirectory: true)
+        let directory = URL.applicationSupportDirectory
+            .appending(path: "EpochMedia", directoryHint: .isDirectory)
+            .appending(path: kind.directoryName, directoryHint: .isDirectory)
 
         if !FileManager.default.fileExists(atPath: directory.path) {
             try? FileManager.default.createDirectory(
@@ -113,33 +98,16 @@ enum CapsuleMediaStorage {
         return directory
     }
 
-    private static func resolveURL(fileName: String, legacyURL: URL?, kind: CapsuleMediaKind) -> URL {
-        let currentURL = directoryURL(for: kind).appendingPathComponent(fileName)
-        if FileManager.default.fileExists(atPath: currentURL.path) {
-            return currentURL
-        }
-
-        if let documentsURL =
-            FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
-            .appendingPathComponent(fileName),
-            FileManager.default.fileExists(atPath: documentsURL.path)
-        {
-            return documentsURL
-        }
-
-        if let legacyURL, FileManager.default.fileExists(atPath: legacyURL.path) {
-            return legacyURL
-        }
-
-        return currentURL
+    private static func resolveURL(fileName: String, kind: CapsuleMediaKind) -> URL {
+        directoryURL(for: kind).appending(path: fileName)
     }
 
     private static func sanitizedBaseName(_ value: String, fallback: String) -> String {
         let sanitized =
             value
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ":", with: "-")
-            .replacingOccurrences(of: "/", with: "-")
+            .replacing(":", with: "-")
+            .replacing("/", with: "-")
         return sanitized.isEmpty ? fallback : sanitized
     }
 }

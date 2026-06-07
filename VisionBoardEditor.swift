@@ -454,6 +454,18 @@ private struct VisionBoardCanvas: View {
                         .clipped()
                 }
 
+                if !isDrawingEnabled {
+                    Color.clear
+                        .contentShape(.rect)
+                        .accessibilityLabel("Deselect layer")
+                        .gesture(
+                            TapGesture()
+                                .onEnded {
+                                    selectedLayerID = nil
+                                }
+                        )
+                }
+
                 ForEach($board.layers) { $layer in
                     VisionBoardLayerView(
                         layer: $layer,
@@ -481,11 +493,6 @@ private struct VisionBoardCanvas: View {
                     )
             }
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .onTapGesture {
-                if !isDrawingEnabled {
-                    selectedLayerID = nil
-                }
-            }
             .onAppear {
                 updateCanvasSize(canvasSize)
             }
@@ -524,6 +531,9 @@ private struct VisionBoardLayerView: View {
 
     var body: some View {
         content
+            .contentShape(.rect)
+            .accessibilityLabel("Select layer")
+            .simultaneousGesture(selectionGesture)
             .overlay {
                 if isSelected && isInteractionEnabled {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -536,9 +546,6 @@ private struct VisionBoardLayerView: View {
             .gesture(dragGesture)
             .simultaneousGesture(magnifyGesture)
             .simultaneousGesture(rotationGesture)
-            .onTapGesture {
-                onSelect()
-            }
             .allowsHitTesting(isInteractionEnabled)
     }
 
@@ -586,6 +593,14 @@ private struct VisionBoardLayerView: View {
         }
     }
 
+    private var selectionGesture: some Gesture {
+        TapGesture()
+            .onEnded {
+                guard isInteractionEnabled else { return }
+                onSelect()
+            }
+    }
+
     private var dragGesture: some Gesture {
         DragGesture(coordinateSpace: .global)
             .onChanged { value in
@@ -596,7 +611,8 @@ private struct VisionBoardLayerView: View {
                     dragStartCenter = layer.transform.center
                 }
 
-                let startCenter = dragStartCenter!
+                let startCenter = dragStartCenter ?? layer.transform.center
+                dragStartCenter = startCenter
                 let proposedCenter = CGPoint(
                     x: startCenter.x + (value.translation.width / max(canvasSize.width, 1)),
                     y: startCenter.y + (value.translation.height / max(canvasSize.height, 1))
@@ -618,7 +634,8 @@ private struct VisionBoardLayerView: View {
                     scaleStart = layer.transform.scale
                 }
 
-                let startingScale = scaleStart!
+                let startingScale = scaleStart ?? layer.transform.scale
+                scaleStart = startingScale
                 layer.transform.scale = min(max(startingScale * value.magnification, 0.45), 3.6)
             }
             .onEnded { _ in
@@ -636,7 +653,8 @@ private struct VisionBoardLayerView: View {
                     rotationStart = layer.transform.rotation
                 }
 
-                let startingRotation = rotationStart!
+                let startingRotation = rotationStart ?? layer.transform.rotation
+                rotationStart = startingRotation
                 layer.transform.rotation = startingRotation + value
             }
             .onEnded { _ in
@@ -686,7 +704,7 @@ private struct VisionBoardControlPanel: View {
                     .font(.system(.headline, design: .rounded))
                     .foregroundStyle(EpochPalette.ink)
 
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal) {
                     HStack(spacing: 12) {
                         VisualAssetPickerButton(
                             selection: $basePhotoItem,
@@ -738,6 +756,7 @@ private struct VisionBoardControlPanel: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .scrollIndicators(.hidden)
 
                 if isDrawingEnabled {
                     HStack(spacing: 10) {

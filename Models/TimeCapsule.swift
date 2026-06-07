@@ -36,8 +36,6 @@ class TimeCapsule {
     var coverImageData: Data?
     var audioFileNames: [String]
     var videoFileNames: [String]
-    var audioPaths: [URL]
-    var videoPaths: [URL]
 
     var coordinate: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
@@ -79,19 +77,11 @@ class TimeCapsule {
     }
 
     var resolvedAudioURLs: [URL] {
-        CapsuleMediaStorage.resolveURLs(
-            fileNames: audioFileNames,
-            legacyURLs: audioPaths,
-            kind: .audio
-        )
+        CapsuleMediaStorage.resolveURLs(fileNames: audioFileNames, kind: .audio)
     }
 
     var resolvedVideoURLs: [URL] {
-        CapsuleMediaStorage.resolveURLs(
-            fileNames: videoFileNames,
-            legacyURLs: videoPaths,
-            kind: .video
-        )
+        CapsuleMediaStorage.resolveURLs(fileNames: videoFileNames, kind: .video)
     }
 
     var locationSummary: String? {
@@ -123,9 +113,7 @@ class TimeCapsule {
         stickerData: [Data] = [],
         coverImageData: Data? = nil,
         audioFileNames: [String] = [],
-        videoFileNames: [String] = [],
-        audioPaths: [URL] = [],
-        videoPaths: [URL] = []
+        videoFileNames: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -143,15 +131,17 @@ class TimeCapsule {
         self.polaroidCaptions = polaroidCaptions
         self.stickerData = stickerData
         self.coverImageData = coverImageData
-        self.audioFileNames =
-            audioFileNames.isEmpty ? audioPaths.map(\.lastPathComponent) : audioFileNames
-        self.videoFileNames =
-            videoFileNames.isEmpty ? videoPaths.map(\.lastPathComponent) : videoFileNames
-        self.audioPaths = audioPaths
-        self.videoPaths = videoPaths
+        self.audioFileNames = audioFileNames
+        self.videoFileNames = videoFileNames
     }
 
     static func formattedCoordinates(for coordinate: CLLocationCoordinate2D) -> String {
-        String(format: "%.4f°, %.4f°", coordinate.latitude, coordinate.longitude)
+        let latitude = coordinate.latitude.formatted(
+            .number.grouping(.never).precision(.fractionLength(4))
+        )
+        let longitude = coordinate.longitude.formatted(
+            .number.grouping(.never).precision(.fractionLength(4))
+        )
+        return "\(latitude)°, \(longitude)°"
     }
 }

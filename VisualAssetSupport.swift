@@ -50,8 +50,8 @@ struct PickedVideoFile: Transferable {
             let pathExtension =
                 received.file.pathExtension.isEmpty
                 ? "mov" : received.file.pathExtension
-            let copiedURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent(UUID().uuidString)
+            let copiedURL = URL.temporaryDirectory
+                .appending(path: UUID().uuidString)
                 .appendingPathExtension(pathExtension)
 
             if FileManager.default.fileExists(atPath: copiedURL.path) {
@@ -111,7 +111,8 @@ enum VideoMemorySupport {
         let totalSeconds = max(Int(duration.rounded()), 0)
         let minutes = totalSeconds / 60
         let seconds = totalSeconds % 60
-        return String(format: "%d:%02d", minutes, seconds)
+        let paddedSeconds = seconds.formatted(.number.precision(.integerLength(2)))
+        return "\(minutes):\(paddedSeconds)"
     }
 
     private static func placeholderImage() -> UIImage {

@@ -170,7 +170,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         uiView.session.pause()
     }
 
-    final class Coordinator: NSObject, ARSessionDelegate {
+    final class Coordinator: NSObject, @MainActor ARSessionDelegate {
         private struct PlacedCapsuleEntities {
             let sceneEntity: Entity
             let interactiveRoot: ModelEntity
@@ -559,6 +559,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             return false
         }
 
+        @MainActor
         func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {
             guard !isOpeningCapsule else { return }
 
@@ -585,9 +586,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
                 message = "AR tracking changed. Try scanning the room again."
             }
 
-            Task { @MainActor in
-                self.parent.onStatusMessageChanged(message)
-            }
+            parent.onStatusMessageChanged(message)
         }
     }
 }

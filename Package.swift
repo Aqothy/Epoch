@@ -16,6 +16,7 @@ let package = Package(
         .iOSApplication(
             name: "Epoch",
             targets: ["AppModule"],
+            teamIdentifier: "H3Q5HCVD3Z",
             displayVersion: "1.0",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),

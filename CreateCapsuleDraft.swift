@@ -86,9 +86,7 @@ struct CreateCapsuleDraft {
             stickerData: stickers.map(\.data),
             coverImageData: visionBoard.coverImageData,
             audioFileNames: recordedAudioURLs.map(CapsuleMediaStorage.storedFileName),
-            videoFileNames: videoMemories.map(\.storageFileName),
-            audioPaths: recordedAudioURLs,
-            videoPaths: videoMemories.map(\.url)
+            videoFileNames: videoMemories.map(\.storageFileName)
         )
     }
 }
