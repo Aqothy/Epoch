@@ -8,10 +8,18 @@ struct ContentView: View {
         case worldMap
     }
 
-    private enum ContentSheet: String, Identifiable {
+    private enum ContentSheet: Identifiable {
         case createCapsule
+        case editDraft(TimeCapsule)
 
-        var id: String { rawValue }
+        var id: String {
+            switch self {
+            case .createCapsule:
+                return "createCapsule"
+            case .editDraft(let capsule):
+                return "editDraft-\(capsule.id)"
+            }
+        }
     }
 
     @Query(sort: \TimeCapsule.creationDate, order: .reverse) private var capsules: [TimeCapsule]
@@ -21,10 +29,17 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Boxes", systemImage: "shippingbox", value: .capsules) {
-                CapsuleLibraryView(capsules: capsules) {
-                    EpochHaptics.tap()
-                    presentedSheet = .createCapsule
-                }
+                CapsuleLibraryView(
+                    capsules: capsules,
+                    onCreateCapsule: {
+                        EpochHaptics.tap()
+                        presentedSheet = .createCapsule
+                    },
+                    onEditDraft: { capsule in
+                        EpochHaptics.tap()
+                        presentedSheet = .editDraft(capsule)
+                    }
+                )
             }
 
             Tab("Map", systemImage: "map", value: .worldMap) {
@@ -37,6 +52,9 @@ struct ContentView: View {
             case .createCapsule:
                 CreateCapsuleView()
                     .presentationSizing(.page)
+            case .editDraft(let capsule):
+                CreateCapsuleView(capsule: capsule)
+                    .presentationSizing(.page)
             }
         }
     }
@@ -45,6 +63,7 @@ struct ContentView: View {
 private struct CapsuleLibraryView: View {
     let capsules: [TimeCapsule]
     let onCreateCapsule: () -> Void
+    let onEditDraft: (TimeCapsule) -> Void
 
     private struct CapsuleNavigationTarget: Hashable, Identifiable {
         let capsule: TimeCapsule
@@ -71,12 +90,22 @@ private struct CapsuleLibraryView: View {
     @State private var selectedCapsuleTarget: CapsuleNavigationTarget?
     @State private var lockedCapsulePendingConfirmation: TimeCapsule?
 
+    private var draftCapsules: [TimeCapsule] {
+        capsules
+            .filter(\.isDraft)
+            .sorted { $0.modifiedDate > $1.modifiedDate }
+    }
+
+    private var savedCapsules: [TimeCapsule] {
+        capsules.filter { !$0.isDraft }
+    }
+
     private var openedCapsules: [TimeCapsule] {
-        capsules.filter { $0.isOpened }
+        savedCapsules.filter { $0.isOpened }
     }
 
     private var unopenedCapsules: [TimeCapsule] {
-        capsules.filter { !$0.isOpened }
+        savedCapsules.filter { !$0.isOpened }
     }
 
     private var filteredCapsules: [TimeCapsule] {
@@ -96,47 +125,55 @@ private struct CapsuleLibraryView: View {
                         if capsules.isEmpty {
                             CapsuleEmptyState()
                         } else {
-                            Picker(
-                                "Box filter",
-                                selection: $selectedFilter.animation(
-                                    .spring(response: 0.3, dampingFraction: 0.8))
-                            ) {
-                                ForEach(CapsuleFilter.allCases, id: \.self) { filter in
-                                    Text(filter.rawValue)
-                                        .tag(filter)
-                                }
+                            if !draftCapsules.isEmpty {
+                                CapsuleDraftShelf(capsules: draftCapsules, onEditDraft: onEditDraft)
                             }
-                            .pickerStyle(.segmented)
 
-                            if filteredCapsules.isEmpty {
-                                VStack(spacing: 12) {
-                                    Image(
-                                        systemName: selectedFilter == .unopened
-                                            ? "lock.fill" : "shippingbox.fill"
-                                    )
-                                    .font(.system(size: 36))
-                                    .foregroundStyle(EpochPalette.rose.opacity(0.5))
-                                    Text(
-                                        selectedFilter == .unopened
-                                            ? "No sealed boxes" : "No opened boxes yet"
-                                    )
-                                    .font(.system(.body, design: .rounded))
-                                    .foregroundStyle(EpochPalette.cocoa)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 32)
+                            if savedCapsules.isEmpty {
+                                CapsuleNoSavedBoxesState()
                             } else {
-                                LazyVGrid(
-                                    columns: [GridItem(.adaptive(minimum: 300), spacing: 16)],
-                                    spacing: 16
+                                Picker(
+                                    "Box filter",
+                                    selection: $selectedFilter.animation(
+                                        .spring(response: 0.3, dampingFraction: 0.8))
                                 ) {
-                                    ForEach(filteredCapsules) { capsule in
-                                        Button {
-                                            handleCapsuleSelection(capsule)
-                                        } label: {
-                                            CapsuleRow(capsule: capsule)
+                                    ForEach(CapsuleFilter.allCases, id: \.self) { filter in
+                                        Text(filter.rawValue)
+                                            .tag(filter)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+
+                                if filteredCapsules.isEmpty {
+                                    VStack(spacing: 12) {
+                                        Image(
+                                            systemName: selectedFilter == .unopened
+                                                ? "lock.fill" : "shippingbox.fill"
+                                        )
+                                        .font(.system(size: 36))
+                                        .foregroundStyle(EpochPalette.rose.opacity(0.5))
+                                        Text(
+                                            selectedFilter == .unopened
+                                                ? "No sealed boxes" : "No opened boxes yet"
+                                        )
+                                        .font(.system(.body, design: .rounded))
+                                        .foregroundStyle(EpochPalette.cocoa)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 32)
+                                } else {
+                                    LazyVGrid(
+                                        columns: [GridItem(.adaptive(minimum: 300), spacing: 16)],
+                                        spacing: 16
+                                    ) {
+                                        ForEach(filteredCapsules) { capsule in
+                                            Button {
+                                                handleCapsuleSelection(capsule)
+                                            } label: {
+                                                CapsuleRow(capsule: capsule)
+                                            }
+                                            .buttonStyle(.plain)
                                         }
-                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
@@ -163,6 +200,11 @@ private struct CapsuleLibraryView: View {
 
     private func handleCapsuleSelection(_ capsule: TimeCapsule) {
         EpochHaptics.tap()
+
+        if capsule.isDraft {
+            onEditDraft(capsule)
+            return
+        }
 
         if capsule.isOpened {
             presentCapsule(capsule, launchAction: .none)
@@ -262,6 +304,138 @@ private struct CapsuleEmptyState: View {
     }
 }
 
+private struct CapsuleDraftShelf: View {
+    let capsules: [TimeCapsule]
+    let onEditDraft: (TimeCapsule) -> Void
+
+    var body: some View {
+        EpochCard {
+            VStack(alignment: .leading, spacing: 16) {
+                EpochSectionHeader(
+                    eyebrow: "Drafts",
+                    title: "Continue filling a box",
+                    detail: "Saved progress stays editable until you seal it."
+                )
+
+                LazyVStack(spacing: 12) {
+                    ForEach(capsules) { capsule in
+                        Button {
+                            onEditDraft(capsule)
+                        } label: {
+                            CapsuleDraftRow(capsule: capsule)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct CapsuleDraftRow: View {
+    let capsule: TimeCapsule
+
+    private var savedPieceCount: Int {
+        capsule.textNotes.count
+            + capsule.polaroidData.count
+            + capsule.stickerData.count
+            + capsule.audioFileNames.count
+            + capsule.videoFileNames.count
+            + (capsule.coverImageData == nil ? 0 : 1)
+            + (capsule.eventSummary == nil ? 0 : 1)
+            + (capsule.hasBurialLocation ? 1 : 0)
+    }
+
+    private var progressSummary: String {
+        savedPieceCount == 0 ? "Ready for details" : "\(savedPieceCount) parts saved"
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            CapsuleDraftThumbnail(capsule: capsule)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(capsule.displayTitle)
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundStyle(EpochPalette.ink)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+
+                Text(progressSummary)
+                    .font(.system(.subheadline, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+
+                Label(
+                    "Saved \(capsule.modifiedDate.formatted(date: .abbreviated, time: .shortened))",
+                    systemImage: "clock"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(EpochPalette.rose)
+            }
+
+            Spacer(minLength: 10)
+
+            Label("Continue", systemImage: "pencil")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(EpochPalette.ink)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(EpochPalette.cream.opacity(0.95), in: Capsule())
+        }
+        .padding(14)
+        .background(EpochPalette.peach.opacity(0.16))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+private struct CapsuleDraftThumbnail: View {
+    let capsule: TimeCapsule
+    @State private var coverImage: UIImage?
+
+    init(capsule: TimeCapsule) {
+        self.capsule = capsule
+        _coverImage = State(initialValue: capsule.coverImageData.flatMap(UIImage.init(data:)))
+    }
+
+    var body: some View {
+        Group {
+            if let coverImage {
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                EpochPaperMeshFill()
+                    .overlay {
+                        Image(systemName: "pencil.and.outline")
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(EpochPalette.rose)
+                    }
+            }
+        }
+        .frame(width: 68, height: 68)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .onChange(of: capsule.coverImageData) { _, newValue in
+            coverImage = newValue.flatMap(UIImage.init(data:))
+        }
+    }
+}
+
+private struct CapsuleNoSavedBoxesState: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "lock.open.fill")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(EpochPalette.rose.opacity(0.72))
+
+            Text("No sealed boxes yet")
+                .font(.system(.body, design: .rounded).weight(.semibold))
+                .foregroundStyle(EpochPalette.cocoa)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+    }
+}
+
 private struct CapsuleRow: View {
     let capsule: TimeCapsule
     @State private var coverImage: UIImage?
@@ -310,7 +484,7 @@ private struct CapsuleRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(capsule.title)
+                        Text(capsule.displayTitle)
                             .font(.system(.subheadline, design: .rounded).weight(.bold))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.leading)

@@ -18,6 +18,43 @@ struct CreateCapsuleDraft {
     var videoMemories: [DraftVideoMemory] = []
     var visionBoard = VisionBoardDraft()
 
+    init() {}
+
+    @MainActor
+    init(capsule: TimeCapsule) {
+        title = capsule.title
+        capsuleDescription = capsule.capsuleDescription
+        unlockDate = capsule.unlockDate
+        notes = capsule.textNotes.map { CapsuleNoteDraft(text: $0) }
+        if notes.isEmpty {
+            notes = [CapsuleNoteDraft()]
+        }
+        selectedEventTitle = capsule.eventTitle
+        selectedEventSummary = capsule.eventSummary
+        linkedLocationName = capsule.linkedLocationName
+        latitude = capsule.latitude
+        longitude = capsule.longitude
+        recordedAudioURLs = capsule.resolvedAudioURLs
+        polaroids = capsule.polaroidData.enumerated().compactMap { index, data in
+            ProcessedVisualAsset(
+                data: data,
+                caption: capsule.polaroidCaptions.indices.contains(index)
+                    ? capsule.polaroidCaptions[index] : ""
+            )
+        }
+        stickers = capsule.stickerData.compactMap { ProcessedVisualAsset(data: $0) }
+
+        if let coverDraftData = capsule.coverDraftData,
+            var restoredVisionBoard = VisionBoardDraft(persistedEditorData: coverDraftData)
+        {
+            restoredVisionBoard.coverImageData = restoredVisionBoard.coverImageData ?? capsule.coverImageData
+            visionBoard = restoredVisionBoard
+        } else if let coverImageData = capsule.coverImageData {
+            visionBoard.coverImageData = coverImageData
+            visionBoard.baseAsset = ProcessedVisualAsset(data: coverImageData)
+        }
+    }
+
     var trimmedTitle: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -30,6 +67,20 @@ struct CreateCapsuleDraft {
         notes
             .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+    }
+
+    var hasUserContent: Bool {
+        !trimmedTitle.isEmpty
+            || !trimmedDescription.isEmpty
+            || !textNotes.isEmpty
+            || selectedEventTitle != nil
+            || selectedEventSummary != nil
+            || !recordedAudioURLs.isEmpty
+            || !polaroids.isEmpty
+            || !stickers.isEmpty
+            || !videoMemories.isEmpty
+            || visionBoard.hasContent
+            || !Calendar.autoupdatingCurrent.isDate(unlockDate, inSameDayAs: Date())
     }
 
     var coordinate: CLLocationCoordinate2D? {
@@ -69,9 +120,15 @@ struct CreateCapsuleDraft {
     }
 
     var capsule: TimeCapsule {
+        makeCapsule(isDraft: false)
+    }
+
+    func makeCapsule(isDraft: Bool) -> TimeCapsule {
         TimeCapsule(
             title: trimmedTitle,
+            modifiedDate: Date(),
             unlockDate: unlockDate,
+            isDraft: isDraft,
             capsuleDescription: trimmedDescription,
             textNotes: textNotes,
             eventTitle: selectedEventTitle,
@@ -85,9 +142,34 @@ struct CreateCapsuleDraft {
             },
             stickerData: stickers.map(\.data),
             coverImageData: visionBoard.coverImageData,
+            coverDraftData: visionBoard.persistedEditorData,
             audioFileNames: recordedAudioURLs.map(CapsuleMediaStorage.storedFileName),
             videoFileNames: videoMemories.map(\.storageFileName)
         )
+    }
+
+    func apply(to capsule: TimeCapsule, isDraft: Bool) {
+        capsule.title = trimmedTitle
+        capsule.modifiedDate = Date()
+        capsule.unlockDate = unlockDate
+        capsule.isDraft = isDraft
+        capsule.isOpened = false
+        capsule.capsuleDescription = trimmedDescription
+        capsule.textNotes = textNotes
+        capsule.eventTitle = selectedEventTitle
+        capsule.eventSummary = selectedEventSummary
+        capsule.linkedLocationName = linkedLocationName
+        capsule.latitude = latitude
+        capsule.longitude = longitude
+        capsule.polaroidData = polaroids.map(\.data)
+        capsule.polaroidCaptions = polaroids.map {
+            $0.caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        capsule.stickerData = stickers.map(\.data)
+        capsule.coverImageData = visionBoard.coverImageData
+        capsule.coverDraftData = visionBoard.persistedEditorData
+        capsule.audioFileNames = recordedAudioURLs.map(CapsuleMediaStorage.storedFileName)
+        capsule.videoFileNames = videoMemories.map(\.storageFileName)
     }
 }
 

@@ -13,7 +13,7 @@ struct VisionBoardDraft {
     var canvasSize = CGSize(width: 1, height: 1)
 
     var hasContent: Bool {
-        baseAsset != nil || !layers.isEmpty || !drawingData.isEmpty
+        baseAsset != nil || !layers.isEmpty || !drawingData.isEmpty || coverImageData != nil
     }
 
     var coverPreviewImage: UIImage? {

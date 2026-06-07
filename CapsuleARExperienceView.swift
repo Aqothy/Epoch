@@ -25,7 +25,7 @@ struct CapsuleARExperienceView: View {
         ZStack {
             if ARWorldTrackingConfiguration.isSupported {
                 CapsuleARCameraView(
-                    capsuleTitle: capsule.title,
+                    capsuleTitle: capsule.displayTitle,
                     coverImage: capsule.coverImage,
                     onPlacementStateChanged: { hasPlacedCapsule = $0 },
                     onStatusMessageChanged: { statusMessage = $0 },
@@ -74,7 +74,7 @@ struct CapsuleARExperienceView: View {
     private var topBar: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(capsule.title)
+                Text(capsule.displayTitle)
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundStyle(.white)
                     .lineLimit(2)

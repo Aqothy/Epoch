@@ -17,14 +17,17 @@ struct CreateCapsuleView: View {
         case microphoneDenied
         case voiceImportFailed
         case saveFailed
+        case draftSaveFailed
 
         var id: String { rawValue }
     }
 
+    private let editingCapsule: TimeCapsule?
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
-    @State private var draft = CreateCapsuleDraft()
+    @State private var draft: CreateCapsuleDraft
     @State private var locationManager = CapsuleLocationManager()
     @State private var audioPlayback = AudioPlaybackController()
 
@@ -46,9 +49,23 @@ struct CreateCapsuleView: View {
     @State private var videoSelectionToken = UUID()
     @State private var hasRequestedInitialLocation = false
     @State private var isSealingCapsule = false
-    @State private var hasSavedCapsule = false
+    @State private var isSavingDraft = false
+    @State private var hasPersistedProgress = false
+    @State private var hasLoadedStoredVideos = false
+    @State private var isShowingCancelConfirmation = false
     @State private var previewedVideo: DraftVideoMemory?
+    @State private var originalAudioURLs: Set<URL>
+    @State private var originalVideoURLs: Set<URL>
+    @State private var mediaURLsPendingDeletion: Set<URL> = []
     @FocusState private var focusedField: CapsuleComposerField?
+
+    @MainActor
+    init(capsule: TimeCapsule? = nil) {
+        editingCapsule = capsule
+        _draft = State(initialValue: capsule.map(CreateCapsuleDraft.init(capsule:)) ?? CreateCapsuleDraft())
+        _originalAudioURLs = State(initialValue: Set(capsule?.resolvedAudioURLs ?? []))
+        _originalVideoURLs = State(initialValue: Set(capsule?.resolvedVideoURLs ?? []))
+    }
 
     private var isProcessingMedia: Bool {
         isProcessingPolaroids || isProcessingSticker || isProcessingVideos
@@ -67,12 +84,29 @@ struct CreateCapsuleView: View {
         return "Processing media..."
     }
 
-    private var canSave: Bool {
+    private var canSealCapsule: Bool {
         !draft.trimmedTitle.isEmpty
             && !isProcessingMedia
             && !isRecording
+            && !isSavingDraft
             && !locationManager.isRequestingLocation
             && draft.hasCapturedBurialLocation
+    }
+
+    private var canSaveDraft: Bool {
+        draft.hasUserContent
+            && !isProcessingMedia
+            && !isRecording
+            && !isSavingDraft
+            && !isSealingCapsule
+    }
+
+    private var shouldConfirmDismissal: Bool {
+        draft.hasUserContent && !hasPersistedProgress
+    }
+
+    private var navigationTitle: String {
+        editingCapsule == nil ? "New Box" : "Draft Box"
     }
 
     var body: some View {
@@ -92,40 +126,24 @@ struct CreateCapsuleView: View {
                     )
                 }
             }
-            .navigationTitle("New Box")
+            .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        dismiss()
+                        handleCancel()
                     }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 10) {
-                    if !canSave {
-                        Text(saveHint)
-                            .font(.system(.footnote, design: .rounded))
-                            .foregroundStyle(EpochPalette.cocoa)
-                    }
-
-                    Button(isSealingCapsule ? "Sealing..." : "Seal Box") {
-                        saveCapsule()
-                    }
-                    .buttonStyle(EpochPrimaryButtonStyle())
-                    .disabled(!canSave || isSealingCapsule)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 18)
-                .background(
-                    Color.white.opacity(0.94)
-                        .overlay(alignment: .top) {
-                            Rectangle()
-                                .fill(EpochPalette.peach.opacity(0.22))
-                                .frame(height: 1)
-                        }
-                        .ignoresSafeArea(edges: .bottom)
+                CreateCapsuleFooter(
+                    sealHint: canSealCapsule ? nil : sealHint,
+                    canSaveDraft: canSaveDraft,
+                    isSavingDraft: isSavingDraft,
+                    canSealCapsule: canSealCapsule,
+                    isSealingCapsule: isSealingCapsule,
+                    onSaveDraft: saveDraft,
+                    onSealCapsule: saveCapsule
                 )
             }
             .overlay {
@@ -157,7 +175,31 @@ struct CreateCapsuleView: View {
                         message: Text("The box could not be saved."),
                         dismissButton: .cancel(Text("OK"))
                     )
+                case .draftSaveFailed:
+                    Alert(
+                        title: Text("Unable to Save Draft"),
+                        message: Text("Your draft could not be saved."),
+                        dismissButton: .cancel(Text("OK"))
+                    )
                 }
+            }
+            .confirmationDialog(
+                "Save this draft before closing?",
+                isPresented: $isShowingCancelConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Save Draft") {
+                    saveDraft()
+                }
+                .disabled(!canSaveDraft)
+
+                Button("Discard Changes", role: .destructive) {
+                    dismiss()
+                }
+
+                Button("Keep Editing", role: .cancel) {}
+            } message: {
+                Text("Your incomplete box can stay in Drafts until you are ready to seal it.")
             }
             .sheet(item: $presentedSheet) { destination in
                 switch destination {
@@ -189,7 +231,12 @@ struct CreateCapsuleView: View {
             .onAppear {
                 guard !hasRequestedInitialLocation else { return }
                 hasRequestedInitialLocation = true
-                refreshBurialLocation()
+                if !draft.hasCapturedBurialLocation {
+                    refreshBurialLocation()
+                }
+            }
+            .task {
+                await loadStoredDraftVideosIfNeeded()
             }
             .onChange(of: polaroidItems) { _, newItems in
                 guard !newItems.isEmpty else { return }
@@ -221,6 +268,7 @@ struct CreateCapsuleView: View {
                 audioPlayback.stopPlayback()
                 cleanupUnsavedMedia()
             }
+            .interactiveDismissDisabled(shouldConfirmDismissal)
             .scrollDismissesKeyboard(.interactively)
         }
     }
@@ -347,7 +395,7 @@ struct CreateCapsuleView: View {
         )
     }
 
-    private var saveHint: String {
+    private var sealHint: String {
         if draft.trimmedTitle.isEmpty {
             return "Give the box a title first."
         }
@@ -367,14 +415,28 @@ struct CreateCapsuleView: View {
         return "Finish the memories above, then seal the box."
     }
 
+    private func handleCancel() {
+        guard shouldConfirmDismissal else {
+            dismiss()
+            return
+        }
+
+        isShowingCancelConfirmation = true
+    }
+
     private func saveCapsule() {
-        guard canSave, !isSealingCapsule else { return }
+        guard canSealCapsule, !isSealingCapsule else { return }
 
         do {
             isSealingCapsule = true
-            modelContext.insert(draft.capsule)
+            if let editingCapsule {
+                draft.apply(to: editingCapsule, isDraft: false)
+            } else {
+                modelContext.insert(draft.capsule)
+            }
             try modelContext.save()
-            hasSavedCapsule = true
+            cleanupDeletedSavedMedia()
+            hasPersistedProgress = true
             EpochHaptics.celebrate()
             Task {
                 try? await Task.sleep(for: .milliseconds(1500))
@@ -386,6 +448,28 @@ struct CreateCapsuleView: View {
             modelContext.rollback()
             isSealingCapsule = false
             presentedAlert = .saveFailed
+        }
+    }
+
+    private func saveDraft() {
+        guard canSaveDraft else { return }
+
+        do {
+            isSavingDraft = true
+            if let editingCapsule {
+                draft.apply(to: editingCapsule, isDraft: true)
+            } else {
+                modelContext.insert(draft.makeCapsule(isDraft: true))
+            }
+            try modelContext.save()
+            cleanupDeletedSavedMedia()
+            hasPersistedProgress = true
+            EpochHaptics.tap()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            isSavingDraft = false
+            presentedAlert = .draftSaveFailed
         }
     }
 
@@ -430,7 +514,7 @@ struct CreateCapsuleView: View {
         if videoItems.indices.contains(index) {
             videoItems.remove(at: index)
         }
-        CapsuleMediaStorage.deleteFile(at: video.url)
+        markMediaForDeletion(video.url, originalURLs: originalVideoURLs)
     }
 
     private func deleteAudio(_ url: URL) {
@@ -439,7 +523,15 @@ struct CreateCapsuleView: View {
         }
 
         draft.recordedAudioURLs.removeAll { $0 == url }
-        CapsuleMediaStorage.deleteFile(at: url)
+        markMediaForDeletion(url, originalURLs: originalAudioURLs)
+    }
+
+    private func markMediaForDeletion(_ url: URL, originalURLs: Set<URL>) {
+        if originalURLs.contains(url) {
+            mediaURLsPendingDeletion.insert(url)
+        } else {
+            CapsuleMediaStorage.deleteFile(at: url)
+        }
     }
 
     @MainActor
@@ -521,7 +613,7 @@ struct CreateCapsuleView: View {
     }
 
     private func cleanupUnsavedMedia() {
-        guard !hasSavedCapsule else { return }
+        guard !hasPersistedProgress else { return }
 
         if let audioRecorder {
             audioRecorder.stop()
@@ -536,10 +628,12 @@ struct CreateCapsuleView: View {
         }
 
         for url in draft.recordedAudioURLs {
+            guard !originalAudioURLs.contains(url) else { continue }
             CapsuleMediaStorage.deleteFile(at: url)
         }
 
         for video in draft.videoMemories {
+            guard !originalVideoURLs.contains(video.url) else { continue }
             CapsuleMediaStorage.deleteFile(at: video.url)
         }
 
@@ -547,8 +641,37 @@ struct CreateCapsuleView: View {
         draft.videoMemories = []
     }
 
+    private func cleanupDeletedSavedMedia() {
+        for url in mediaURLsPendingDeletion {
+            CapsuleMediaStorage.deleteFile(at: url)
+        }
+        mediaURLsPendingDeletion = []
+        originalAudioURLs = Set(draft.recordedAudioURLs)
+        originalVideoURLs = Set(draft.videoMemories.map(\.url))
+    }
+
     private func requestMicrophonePermission() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
+    }
+
+    @MainActor
+    private func loadStoredDraftVideosIfNeeded() async {
+        guard !hasLoadedStoredVideos, let editingCapsule else { return }
+        hasLoadedStoredVideos = true
+
+        let storedVideoURLs = editingCapsule.resolvedVideoURLs
+        guard !storedVideoURLs.isEmpty else { return }
+
+        isProcessingVideos = true
+        defer {
+            isProcessingVideos = false
+        }
+
+        var storedVideos: [DraftVideoMemory] = []
+        for url in storedVideoURLs {
+            storedVideos.append(await DraftVideoMemory.load(pickerIdentifier: nil, url: url))
+        }
+        draft.videoMemories = storedVideos
     }
 
     @MainActor
@@ -619,33 +742,17 @@ struct CreateCapsuleView: View {
         defer {
             if videoSelectionToken == token {
                 isProcessingVideos = false
+                videoItems = []
             }
         }
 
-        guard !items.isEmpty else {
-            for video in draft.videoMemories {
-                CapsuleMediaStorage.deleteFile(at: video.url)
-            }
-            draft.videoMemories = []
-            return
-        }
+        guard !items.isEmpty else { return }
 
-        let existingVideosByIdentifier = draft.videoMemories.reduce(
-            into: [
-                String:
-                    DraftVideoMemory
-            ]()
-        ) { partialResult, video in
-            guard let pickerIdentifier = video.pickerIdentifier else { return }
-            partialResult[pickerIdentifier] = video
-        }
-
-        let previousURLs = Set(draft.videoMemories.map(\.url))
-        var retainedURLs: Set<URL> = []
+        var seenPickerIdentifiers = Set(draft.videoMemories.compactMap(\.pickerIdentifier))
         var processed: [DraftVideoMemory] = []
         let cleanupAbandonedImports = {
-            for url in retainedURLs.subtracting(previousURLs) {
-                CapsuleMediaStorage.deleteFile(at: url)
+            for video in processed {
+                CapsuleMediaStorage.deleteFile(at: video.url)
             }
         }
 
@@ -656,10 +763,8 @@ struct CreateCapsuleView: View {
             }
 
             if let pickerIdentifier = item.itemIdentifier,
-                let existingVideo = existingVideosByIdentifier[pickerIdentifier]
+                seenPickerIdentifiers.contains(pickerIdentifier)
             {
-                processed.append(existingVideo)
-                retainedURLs.insert(existingVideo.url)
                 continue
             }
 
@@ -690,7 +795,9 @@ struct CreateCapsuleView: View {
                 }
 
                 processed.append(video)
-                retainedURLs.insert(persistedURL)
+                if let pickerIdentifier = item.itemIdentifier {
+                    seenPickerIdentifiers.insert(pickerIdentifier)
+                }
             } catch {
                 CapsuleMediaStorage.deleteFile(at: pickedVideo.url)
                 continue
@@ -702,9 +809,76 @@ struct CreateCapsuleView: View {
             return
         }
 
-        for url in previousURLs.subtracting(retainedURLs) {
-            CapsuleMediaStorage.deleteFile(at: url)
+        draft.videoMemories.append(contentsOf: processed)
+    }
+}
+
+private struct CreateCapsuleFooter: View {
+    let sealHint: String?
+    let canSaveDraft: Bool
+    let isSavingDraft: Bool
+    let canSealCapsule: Bool
+    let isSealingCapsule: Bool
+    let onSaveDraft: () -> Void
+    let onSealCapsule: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let sealHint {
+                Text(sealHint)
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundStyle(EpochPalette.cocoa)
+            }
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    Button(
+                        isSavingDraft ? "Saving Draft..." : "Save Draft",
+                        systemImage: "tray.and.arrow.down",
+                        action: onSaveDraft
+                    )
+                    .buttonStyle(EpochSecondaryButtonStyle())
+                    .disabled(!canSaveDraft)
+
+                    Button(
+                        isSealingCapsule ? "Sealing..." : "Seal Box",
+                        systemImage: "lock.fill",
+                        action: onSealCapsule
+                    )
+                    .buttonStyle(EpochPrimaryButtonStyle())
+                    .disabled(!canSealCapsule || isSealingCapsule)
+                }
+
+                VStack(spacing: 10) {
+                    Button(
+                        isSavingDraft ? "Saving Draft..." : "Save Draft",
+                        systemImage: "tray.and.arrow.down",
+                        action: onSaveDraft
+                    )
+                    .buttonStyle(EpochSecondaryButtonStyle())
+                    .disabled(!canSaveDraft)
+
+                    Button(
+                        isSealingCapsule ? "Sealing..." : "Seal Box",
+                        systemImage: "lock.fill",
+                        action: onSealCapsule
+                    )
+                    .buttonStyle(EpochPrimaryButtonStyle())
+                    .disabled(!canSealCapsule || isSealingCapsule)
+                }
+            }
         }
-        draft.videoMemories = processed
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 18)
+        .background(
+            Color.white.opacity(0.94)
+                .overlay(alignment: .top) {
+                    Rectangle()
+                        .fill(EpochPalette.peach.opacity(0.22))
+                        .frame(height: 1)
+                }
+                .ignoresSafeArea(edges: .bottom)
+        )
     }
 }

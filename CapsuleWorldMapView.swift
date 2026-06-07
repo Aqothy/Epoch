@@ -18,7 +18,7 @@ struct CapsuleWorldMapView: View {
     @State private var lockedCapsulePendingConfirmation: TimeCapsule?
 
     private var buriedCapsules: [TimeCapsule] {
-        capsules.filter(\.hasBurialLocation)
+        capsules.filter { !$0.isDraft && $0.hasBurialLocation }
     }
 
     private var buriedCapsuleGroups: [BuriedCapsuleGroup] {
@@ -209,7 +209,7 @@ private struct BuriedCapsuleGroup: Identifiable {
     }
 
     var pinTitle: String {
-        capsules.count == 1 ? primaryCapsule.title : "\(capsules.count) boxes"
+        capsules.count == 1 ? primaryCapsule.displayTitle : "\(capsules.count) boxes"
     }
 
     var locationSummary: String {
@@ -306,7 +306,7 @@ private struct CapsuleMapSelectionPanel: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(
                         group.capsules.count == 1
-                            ? group.primaryCapsule.title : "\(group.capsules.count) boxes here"
+                            ? group.primaryCapsule.displayTitle : "\(group.capsules.count) boxes here"
                     )
                     .font(.headline)
 
@@ -437,7 +437,7 @@ private struct CapsuleMapSelectionRow: View {
             CapsuleMapRowThumbnail(capsule: capsule)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(capsule.title)
+                Text(capsule.displayTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)

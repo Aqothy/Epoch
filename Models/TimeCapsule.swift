@@ -19,7 +19,9 @@ class TimeCapsule {
     var id: UUID
     var title: String
     var creationDate: Date
+    var modifiedDate: Date = Date()
     var unlockDate: Date
+    var isDraft: Bool = false
     var isOpened: Bool
 
     var capsuleDescription: String
@@ -34,6 +36,7 @@ class TimeCapsule {
     var polaroidCaptions: [String]
     var stickerData: [Data]
     var coverImageData: Data?
+    var coverDraftData: Data?
     var audioFileNames: [String]
     var videoFileNames: [String]
 
@@ -46,12 +49,17 @@ class TimeCapsule {
         coordinate != nil
     }
 
+    var displayTitle: String {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmedTitle.isEmpty ? "Untitled box" : trimmedTitle
+    }
+
     var isDateUnlocked: Bool {
         unlockDate <= Date()
     }
 
     var isSealed: Bool {
-        !isOpened && !isDateUnlocked
+        !isDraft && !isOpened && !isDateUnlocked
     }
 
     var coverImage: UIImage? {
@@ -99,7 +107,9 @@ class TimeCapsule {
         id: UUID = UUID(),
         title: String,
         creationDate: Date = Date(),
+        modifiedDate: Date = Date(),
         unlockDate: Date,
+        isDraft: Bool = false,
         isOpened: Bool = false,
         capsuleDescription: String = "",
         textNotes: [String] = [],
@@ -112,13 +122,16 @@ class TimeCapsule {
         polaroidCaptions: [String] = [],
         stickerData: [Data] = [],
         coverImageData: Data? = nil,
+        coverDraftData: Data? = nil,
         audioFileNames: [String] = [],
         videoFileNames: [String] = []
     ) {
         self.id = id
         self.title = title
         self.creationDate = creationDate
+        self.modifiedDate = modifiedDate
         self.unlockDate = unlockDate
+        self.isDraft = isDraft
         self.isOpened = isOpened
         self.capsuleDescription = capsuleDescription
         self.textNotes = textNotes
@@ -131,6 +144,7 @@ class TimeCapsule {
         self.polaroidCaptions = polaroidCaptions
         self.stickerData = stickerData
         self.coverImageData = coverImageData
+        self.coverDraftData = coverDraftData
         self.audioFileNames = audioFileNames
         self.videoFileNames = videoFileNames
     }

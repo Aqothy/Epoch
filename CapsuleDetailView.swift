@@ -59,7 +59,7 @@ struct CapsuleDetailView: View {
                     .foregroundStyle(EpochPalette.ink)
             }
         }
-        .navigationTitle(capsule.title)
+        .navigationTitle(capsule.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $isPresentingARExperience) {
             CapsuleARExperienceView(
@@ -365,7 +365,7 @@ private struct CapsuleRevealHero: View {
                 VStack(alignment: .leading, spacing: 14) {
                     EpochPill(title: "Opened", systemImage: "sparkles")
 
-                    Text(capsule.title)
+                    Text(capsule.displayTitle)
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(EpochPalette.ink)
 

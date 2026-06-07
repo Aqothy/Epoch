@@ -322,7 +322,7 @@ extension View {
             Button("Cancel", role: .cancel) {}
         } message: { lockedCapsule in
             Text(
-                "\"\(lockedCapsule.title)\" stays locked until \(lockedCapsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
+                "\"\(lockedCapsule.displayTitle)\" stays locked until \(lockedCapsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
             )
         }
     }
