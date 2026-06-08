@@ -22,7 +22,8 @@ struct CapsuleWorldMapView: View {
     }
 
     private var buriedCapsuleGroups: [BuriedCapsuleGroup] {
-        let keyedCapsules = buriedCapsules.compactMap { capsule -> (BuriedCapsuleGroup.Key, TimeCapsule)? in
+        let keyedCapsules = buriedCapsules.compactMap {
+            capsule -> (BuriedCapsuleGroup.Key, TimeCapsule)? in
             guard let coordinate = capsule.coordinate else { return nil }
             return (BuriedCapsuleGroup.Key(coordinate: coordinate), capsule)
         }
@@ -65,7 +66,7 @@ struct CapsuleWorldMapView: View {
 
                 if buriedCapsuleGroups.isEmpty {
                     BuriedCapsulesEmptyState()
-                    .padding()
+                        .padding()
                 }
             }
             .navigationTitle("Map")
@@ -132,11 +133,14 @@ struct CapsuleWorldMapView: View {
 
 private struct BuriedCapsulesEmptyState: View {
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             moleArtwork
             copyBlock
         }
-        .frame(maxWidth: 420)
+        .padding(.horizontal, 30)
+        .padding(.vertical, 32)
+        .frame(maxWidth: 360)
+        .background(EpochCardSurface())
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
     }
@@ -151,15 +155,15 @@ private struct BuriedCapsulesEmptyState: View {
 
     private var copyBlock: some View {
         VStack(spacing: 10) {
-            Text("No buried boxes yet")
-                .font(.system(size: 24, weight: .bold, design: .rounded))
+            Text("No buried capsules yet")
+                .font(.epochTitle)
                 .foregroundStyle(EpochPalette.ink)
                 .multilineTextAlignment(.center)
 
             Text(
-                "Create a box with a saved burial spot to drop the first pin here."
+                "Create a capsule with a saved burial spot to drop the first pin here."
             )
-            .font(.system(.body, design: .rounded))
+            .font(.epochBody)
             .foregroundStyle(EpochPalette.cocoa)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -209,7 +213,7 @@ private struct BuriedCapsuleGroup: Identifiable {
     }
 
     var pinTitle: String {
-        capsules.count == 1 ? primaryCapsule.displayTitle : "\(capsules.count) boxes"
+        capsules.count == 1 ? primaryCapsule.displayTitle : "\(capsules.count) capsules"
     }
 
     var locationSummary: String {
@@ -217,8 +221,8 @@ private struct BuriedCapsuleGroup: Identifiable {
     }
 }
 
-private extension Collection where Element == CLLocationCoordinate2D {
-    var averageCoordinate: CLLocationCoordinate2D? {
+extension Collection where Element == CLLocationCoordinate2D {
+    fileprivate var averageCoordinate: CLLocationCoordinate2D? {
         guard !isEmpty else { return nil }
 
         let totals = reduce(into: (latitude: 0.0, longitude: 0.0, count: 0)) { totals, coordinate in
@@ -233,7 +237,7 @@ private extension Collection where Element == CLLocationCoordinate2D {
         )
     }
 
-    var cameraPosition: MapCameraPosition {
+    fileprivate var cameraPosition: MapCameraPosition {
         guard let first else { return .automatic }
 
         if count == 1 {
@@ -268,17 +272,21 @@ private struct CapsuleMapPin: View {
     var body: some View {
         VStack(spacing: 6) {
             Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.primary)
+                .font(.epochCaption)
+                .foregroundStyle(EpochPalette.ink)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(.thinMaterial)
-                .clipShape(Capsule())
+                .background(.thinMaterial, in: .capsule)
+                .overlay {
+                    Capsule().strokeBorder(.white.opacity(0.6), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
 
             Image(systemName: "mappin.circle.fill")
-                .font(.title)
-                .foregroundStyle(isSelected ? .orange : .red)
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+                .font(.system(size: 34))
+                .foregroundStyle(.white, isSelected ? EpochPalette.rose : EpochPalette.coral)
+                .scaleEffect(isSelected ? 1.12 : 1)
+                .shadow(color: EpochPalette.rose.opacity(0.4), radius: 6, y: 3)
                 .overlay(alignment: .topTrailing) {
                     if count > 1 {
                         Text("\(count)")
@@ -286,11 +294,14 @@ private struct CapsuleMapPin: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
-                            .background(Color.orange)
-                            .clipShape(Capsule())
+                            .background(EpochPalette.rose, in: .capsule)
+                            .overlay {
+                                Capsule().strokeBorder(.white.opacity(0.8), lineWidth: 1)
+                            }
                             .offset(x: 10, y: -6)
                     }
                 }
+                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
         }
     }
 }
@@ -306,13 +317,15 @@ private struct CapsuleMapSelectionPanel: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(
                         group.capsules.count == 1
-                            ? group.primaryCapsule.displayTitle : "\(group.capsules.count) boxes here"
+                            ? group.primaryCapsule.displayTitle
+                            : "\(group.capsules.count) capsules here"
                     )
-                    .font(.headline)
+                    .font(.epochSectionTitle)
+                    .foregroundStyle(EpochPalette.ink)
 
                     Text(group.locationSummary)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.epochFootnote)
+                        .foregroundStyle(EpochPalette.cocoa)
                 }
 
                 Spacer(minLength: 8)
@@ -386,7 +399,7 @@ private struct CapsuleMapOfflinePreview: View {
 
                 Label(
                     group.capsules.count == 1
-                        ? "1 box pinned here" : "\(group.capsules.count) boxes pinned here",
+                        ? "1 capsule pinned here" : "\(group.capsules.count) capsules pinned here",
                     systemImage: "shippingbox.fill"
                 )
                 .font(.caption.weight(.semibold))
@@ -409,23 +422,32 @@ private struct CapsuleMapSummaryCard: View {
     let locationCount: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Buried Memories")
-                .font(.caption.weight(.bold))
-                .tracking(1.2)
-                .foregroundStyle(EpochPalette.rose)
+        HStack(spacing: 12) {
+            Image(systemName: "map.fill")
+                .font(.epochCallout.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background { EpochCoralMeshFill().clipShape(.circle) }
+                .shadow(color: EpochPalette.coral.opacity(0.3), radius: 6, y: 3)
 
-            Text("\(buriedCount) boxes across \(locationCount) spots")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+            VStack(alignment: .leading, spacing: 2) {
+                EpochEyebrow("Buried Memories")
+
+                Text("\(buriedCount) capsules across \(locationCount) spots")
+                    .font(.epochSubheadline.weight(.semibold))
+                    .foregroundStyle(EpochPalette.ink)
+            }
+
+            Spacer(minLength: 0)
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.48), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.06), radius: 14, y: 8)
+        .shadow(color: EpochPalette.cocoa.opacity(0.10), radius: 14, y: 8)
     }
 }
 
@@ -463,7 +485,8 @@ private struct CapsuleMapSelectionRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(
-            EpochPalette.peach.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            EpochPalette.peach.opacity(0.12),
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -515,4 +538,9 @@ private struct CapsuleMapRowThumbnail: View {
             coverImage = newValue.flatMap(UIImage.init(data:))
         }
     }
+}
+
+#Preview("World Map") {
+    CapsuleWorldMapView(capsules: EpochPreviewData.sampleCapsules())
+        .preferredColorScheme(.light)
 }

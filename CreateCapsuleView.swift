@@ -8,7 +8,6 @@ import UniformTypeIdentifiers
 struct CreateCapsuleView: View {
     private enum CreateCapsuleSheet: String, Identifiable {
         case eventPicker
-        case visionBoard
 
         var id: String { rawValue }
     }
@@ -37,6 +36,7 @@ struct CreateCapsuleView: View {
     @State private var isImportingVoiceMemo = false
     @State private var presentedAlert: CreateCapsuleAlert?
     @State private var presentedSheet: CreateCapsuleSheet?
+    @State private var isPresentingCoverEditor = false
 
     @State private var polaroidItems: [PhotosPickerItem] = []
     @State private var stickerItems: [PhotosPickerItem] = []
@@ -54,6 +54,7 @@ struct CreateCapsuleView: View {
     @State private var hasLoadedStoredVideos = false
     @State private var isShowingCancelConfirmation = false
     @State private var previewedVideo: DraftVideoMemory?
+    @State private var pendingJumpAnchor: CreateCapsuleAnchor?
     @State private var originalAudioURLs: Set<URL>
     @State private var originalVideoURLs: Set<URL>
     @State private var mediaURLsPendingDeletion: Set<URL> = []
@@ -62,7 +63,8 @@ struct CreateCapsuleView: View {
     @MainActor
     init(capsule: TimeCapsule? = nil) {
         editingCapsule = capsule
-        _draft = State(initialValue: capsule.map(CreateCapsuleDraft.init(capsule:)) ?? CreateCapsuleDraft())
+        _draft = State(
+            initialValue: capsule.map(CreateCapsuleDraft.init(capsule:)) ?? CreateCapsuleDraft())
         _originalAudioURLs = State(initialValue: Set(capsule?.resolvedAudioURLs ?? []))
         _originalVideoURLs = State(initialValue: Set(capsule?.resolvedVideoURLs ?? []))
     }
@@ -106,7 +108,7 @@ struct CreateCapsuleView: View {
     }
 
     private var navigationTitle: String {
-        editingCapsule == nil ? "New Box" : "Draft Box"
+        editingCapsule == nil ? "New Capsule" : "Draft Capsule"
     }
 
     var body: some View {
@@ -116,14 +118,24 @@ struct CreateCapsuleView: View {
                     .ignoresSafeArea()
 
                 GeometryReader { proxy in
-                    ScrollView {
-                        composerLayout(for: proxy.size.width)
-                    }
-                    .simultaneousGesture(
-                        TapGesture().onEnded {
-                            focusedField = nil
+                    ScrollViewReader { scrollProxy in
+                        ScrollView {
+                            composerLayout(for: proxy.size.width)
                         }
-                    )
+                        .simultaneousGesture(
+                            TapGesture().onEnded {
+                                focusedField = nil
+                            }
+                        )
+                        .onChange(of: pendingJumpAnchor) { _, anchor in
+                            guard let anchor else { return }
+                            focusedField = nil
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
+                                scrollProxy.scrollTo(anchor, anchor: .top)
+                            }
+                            pendingJumpAnchor = nil
+                        }
+                    }
                 }
             }
             .navigationTitle(navigationTitle)
@@ -171,8 +183,8 @@ struct CreateCapsuleView: View {
                     )
                 case .saveFailed:
                     Alert(
-                        title: Text("Unable to Save Box"),
-                        message: Text("The box could not be saved."),
+                        title: Text("Unable to Save Capsule"),
+                        message: Text("The capsule could not be saved."),
                         dismissButton: .cancel(Text("OK"))
                     )
                 case .draftSaveFailed:
@@ -199,17 +211,17 @@ struct CreateCapsuleView: View {
 
                 Button("Keep Editing", role: .cancel) {}
             } message: {
-                Text("Your incomplete box can stay in Drafts until you are ready to seal it.")
+                Text("Your incomplete capsule can stay in Drafts until you are ready to seal it.")
             }
             .sheet(item: $presentedSheet) { destination in
                 switch destination {
                 case .eventPicker:
                     EventPickerSheet(onSelect: applyEventSelection)
-                case .visionBoard:
-                    VisionBoardEditorView(initialBoard: draft.visionBoard) { updatedBoard in
-                        draft.visionBoard = updatedBoard
-                    }
-                    .presentationSizing(.page)
+                }
+            }
+            .fullScreenCover(isPresented: $isPresentingCoverEditor) {
+                VisionBoardEditorView(initialBoard: draft.visionBoard) { updatedBoard in
+                    draft.visionBoard = updatedBoard
                 }
             }
             .sheet(item: $previewedVideo) { video in
@@ -266,7 +278,9 @@ struct CreateCapsuleView: View {
             }
             .onDisappear {
                 audioPlayback.stopPlayback()
-                cleanupUnsavedMedia()
+                if !isPresentingCoverEditor {
+                    cleanupUnsavedMedia()
+                }
             }
             .interactiveDismissDisabled(shouldConfirmDismissal)
             .scrollDismissesKeyboard(.interactively)
@@ -276,37 +290,39 @@ struct CreateCapsuleView: View {
     @ViewBuilder
     private func composerLayout(for width: CGFloat) -> some View {
         let isWide = width >= 900
-        let horizontalPadding: CGFloat = isWide ? 24 : 16
+        let horizontalPadding: CGFloat = isWide ? 28 : 20
         let contentWidth = max(width - (horizontalPadding * 2), 0)
-        let contentMaxWidth = min(contentWidth, isWide ? 1_280 : 860)
+        let contentMaxWidth = min(contentWidth, isWide ? 1_180 : 640)
 
-        Group {
+        VStack(spacing: 20) {
+            heroSection
+
+            CreateCapsuleSectionRail { anchor in
+                pendingJumpAnchor = anchor
+            }
+
             if isWide {
-                HStack(alignment: .top, spacing: 20) {
-                    LazyVStack(spacing: 20) {
-                        heroSection
-                        visionBoardSection
-                        notesSection
-                        visualsSection
+                HStack(alignment: .top, spacing: 24) {
+                    LazyVStack(spacing: 24) {
+                        coverSection.id(CreateCapsuleAnchor.cover)
+                        notesSection.id(CreateCapsuleAnchor.words)
+                        visualsSection.id(CreateCapsuleAnchor.memories)
                     }
-                    .frame(maxWidth: 720)
+                    .frame(maxWidth: 640)
 
-                    LazyVStack(spacing: 20) {
-                        eventSection
-                        locationSection
-                        audioSection
+                    LazyVStack(spacing: 24) {
+                        audioSection.id(CreateCapsuleAnchor.sound)
+                        detailsSection.id(CreateCapsuleAnchor.details)
                     }
-                    .frame(maxWidth: 540)
+                    .frame(maxWidth: 520)
                 }
             } else {
-                LazyVStack(spacing: 20) {
-                    heroSection
-                    visionBoardSection
-                    notesSection
-                    eventSection
-                    locationSection
-                    audioSection
-                    visualsSection
+                LazyVStack(spacing: 24) {
+                    coverSection.id(CreateCapsuleAnchor.cover)
+                    notesSection.id(CreateCapsuleAnchor.words)
+                    visualsSection.id(CreateCapsuleAnchor.memories)
+                    audioSection.id(CreateCapsuleAnchor.sound)
+                    detailsSection.id(CreateCapsuleAnchor.details)
                 }
             }
         }
@@ -323,8 +339,21 @@ struct CreateCapsuleView: View {
             description: $draft.capsuleDescription,
             unlockDate: $draft.unlockDate,
             focusedField: $focusedField,
+            isEditingDraft: editingCapsule != nil,
             locationSummary: draft.burialLocationSummary,
             isRequestingLocation: locationManager.isRequestingLocation
+        )
+    }
+
+    private var coverSection: some View {
+        CreateCapsuleCoverSection(
+            coverImage: draft.visionBoard.coverPreviewImage,
+            hasVisionBoard: draft.visionBoard.hasContent,
+            onEditCover: { isPresentingCoverEditor = true },
+            onRemoveCover: {
+                EpochHaptics.tap()
+                draft.visionBoard = VisionBoardDraft()
+            }
         )
     }
 
@@ -332,18 +361,13 @@ struct CreateCapsuleView: View {
         CreateCapsuleNotesSection(notes: $draft.notes, focusedField: $focusedField)
     }
 
-    private var eventSection: some View {
-        CreateCapsuleEventSection(
+    private var detailsSection: some View {
+        CreateCapsuleDetailsSection(
             selectedEventSummary: draft.selectedEventSummary,
-            onPickEvent: { presentedSheet = .eventPicker }
-        )
-    }
-
-    private var locationSection: some View {
-        CreateCapsuleLocationSection(
             isRequestingLocation: locationManager.isRequestingLocation,
             locationSummary: draft.burialLocationSummary,
-            errorMessage: locationManager.errorMessage,
+            locationErrorMessage: locationManager.errorMessage,
+            onPickEvent: { presentedSheet = .eventPicker },
             onRefreshLocation: refreshBurialLocation
         )
     }
@@ -383,28 +407,16 @@ struct CreateCapsuleView: View {
         )
     }
 
-    private var visionBoardSection: some View {
-        CreateCapsuleVisionBoardSection(
-            coverImage: draft.visionBoard.coverPreviewImage,
-            hasVisionBoard: draft.visionBoard.hasContent,
-            onEditVisionBoard: { presentedSheet = .visionBoard },
-            onRemoveVisionBoard: {
-                EpochHaptics.tap()
-                draft.visionBoard = VisionBoardDraft()
-            }
-        )
-    }
-
     private var sealHint: String {
         if draft.trimmedTitle.isEmpty {
-            return "Give the box a title first."
+            return "Give the capsule a title first."
         }
         if locationManager.isRequestingLocation {
             return "Capturing the burial location..."
         }
         if !draft.hasCapturedBurialLocation {
             return locationManager.errorMessage
-                ?? "Location access is required to place this box here."
+                ?? "Location access is required to place this capsule here."
         }
         if isRecording {
             return "Stop recording before sealing."
@@ -412,7 +424,7 @@ struct CreateCapsuleView: View {
         if isProcessingVideos {
             return "Finish importing the video memories first."
         }
-        return "Finish the memories above, then seal the box."
+        return "Finish the memories above, then seal the capsule."
     }
 
     private func handleCancel() {
@@ -825,9 +837,13 @@ private struct CreateCapsuleFooter: View {
     var body: some View {
         VStack(spacing: 10) {
             if let sealHint {
-                Text(sealHint)
-                    .font(.system(.footnote, design: .rounded))
+                Label(sealHint, systemImage: "info.circle")
+                    .font(.epochFootnote.weight(.medium))
                     .foregroundStyle(EpochPalette.cocoa)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(EpochPalette.cream.opacity(0.7), in: .capsule)
             }
 
             ViewThatFits(in: .horizontal) {
@@ -841,7 +857,7 @@ private struct CreateCapsuleFooter: View {
                     .disabled(!canSaveDraft)
 
                     Button(
-                        isSealingCapsule ? "Sealing..." : "Seal Box",
+                        isSealingCapsule ? "Sealing..." : "Seal Capsule",
                         systemImage: "lock.fill",
                         action: onSealCapsule
                     )
@@ -859,7 +875,7 @@ private struct CreateCapsuleFooter: View {
                     .disabled(!canSaveDraft)
 
                     Button(
-                        isSealingCapsule ? "Sealing..." : "Seal Box",
+                        isSealingCapsule ? "Sealing..." : "Seal Capsule",
                         systemImage: "lock.fill",
                         action: onSealCapsule
                     )
@@ -881,4 +897,9 @@ private struct CreateCapsuleFooter: View {
                 .ignoresSafeArea(edges: .bottom)
         )
     }
+}
+
+#Preview("Create Capsule") {
+    CreateCapsuleView()
+        .epochPreviewData()
 }

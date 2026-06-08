@@ -51,7 +51,7 @@ class TimeCapsule {
 
     var displayTitle: String {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmedTitle.isEmpty ? "Untitled box" : trimmedTitle
+        return trimmedTitle.isEmpty ? "Untitled capsule" : trimmedTitle
     }
 
     var isDateUnlocked: Bool {

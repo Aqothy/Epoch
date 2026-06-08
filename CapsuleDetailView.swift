@@ -54,7 +54,7 @@ struct CapsuleDetailView: View {
             if isRevealed {
                 revealBody
             } else {
-                ProgressView("Opening box...")
+                ProgressView("Opening capsule...")
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .foregroundStyle(EpochPalette.ink)
             }
@@ -106,6 +106,8 @@ struct CapsuleDetailView: View {
                     coverImage: coverImage,
                     onReplayInAR: beginReplayExperience
                 )
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
 
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 360), spacing: 20, alignment: .top)],
@@ -342,54 +344,56 @@ private struct CapsuleRevealHero: View {
     let coverImage: UIImage?
     let onReplayInAR: () -> Void
 
+    @ViewBuilder
+    private var coverArt: some View {
+        if let coverImage {
+            Image(uiImage: coverImage)
+                .resizable()
+                .scaledToFill()
+        } else {
+            EpochCoralMeshFill()
+                .overlay {
+                    EpochCapsuleArtwork()
+                        .frame(width: 184, height: 184)
+                        .shadow(color: .black.opacity(0.14), radius: 14, y: 8)
+                }
+        }
+    }
+
     var body: some View {
         EpochCard(padding: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Group {
-                    if let coverImage {
-                        Image(uiImage: coverImage)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        EpochCoralMeshFill()
-                            .overlay {
-                                VStack(spacing: 12) {
-                                    Image(systemName: "shippingbox.fill")
-                                        .font(.system(size: 44, weight: .bold))
-                                        .foregroundStyle(Color.white.opacity(0.92))
-                                    Text("OPENED")
-                                        .font(.system(.headline, design: .rounded).weight(.black))
-                                        .tracking(4)
-                                        .foregroundStyle(Color.white.opacity(0.84))
-                                }
-                            }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: 30, bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 0, topTrailingRadius: 30,
-                        style: .continuous
+                coverArt
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
+                    .clipShape(
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: EpochMetrics.card, bottomLeadingRadius: 0,
+                            bottomTrailingRadius: 0, topTrailingRadius: EpochMetrics.card,
+                            style: .continuous
+                        )
                     )
-                )
+                    .overlay(alignment: .topLeading) {
+                        EpochStatusTag(kind: .opened, onLight: false)
+                            .padding(16)
+                    }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    EpochPill(title: "Opened", systemImage: "sparkles")
-
+                VStack(alignment: .leading, spacing: 16) {
                     Text(capsule.displayTitle)
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .font(.epochTitle)
                         .foregroundStyle(EpochPalette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     if !capsule.capsuleDescription.isEmpty {
                         Text(capsule.capsuleDescription)
-                            .font(.system(.body, design: .rounded))
+                            .font(.epochBody)
                             .foregroundStyle(EpochPalette.cocoa)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Divider()
-                        .opacity(0.5)
+                    Rectangle()
+                        .fill(EpochPalette.peach.opacity(0.3))
+                        .frame(height: 1)
 
                     CapsuleMetaGrid(capsule: capsule)
 
@@ -460,37 +464,52 @@ private struct CapsuleMetaGrid: View {
     let capsule: TimeCapsule
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             CapsuleMetaRow(
+                icon: "calendar",
                 label: "Created",
                 value: capsule.creationDate.formatted(date: .abbreviated, time: .shortened)
             )
             CapsuleMetaRow(
-                label: "Opens",
+                icon: "lock.open.fill",
+                label: "Unlocked",
                 value: capsule.unlockDate.formatted(date: .complete, time: .omitted)
             )
 
             if let locationSummary = capsule.locationSummary {
-                CapsuleMetaRow(label: "Buried", value: locationSummary)
+                CapsuleMetaRow(
+                    icon: "mappin.and.ellipse",
+                    label: "Buried",
+                    value: locationSummary
+                )
             }
         }
     }
 }
 
 private struct CapsuleMetaRow: View {
+    let icon: String
     let label: String
     let value: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.epochFootnote.weight(.bold))
+                .foregroundStyle(EpochPalette.rose)
+                .frame(width: 22, alignment: .center)
+
             Text(label)
-                .font(.system(.footnote, design: .rounded).weight(.bold))
+                .font(.epochFootnote.weight(.semibold))
                 .foregroundStyle(EpochPalette.cocoa)
-                .frame(width: 58, alignment: .leading)
+                .frame(width: 74, alignment: .leading)
 
             Text(value)
-                .font(.system(.footnote, design: .rounded))
+                .font(.epochFootnote)
                 .foregroundStyle(EpochPalette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 0)
         }
     }
 }
@@ -557,4 +576,14 @@ private struct VoiceMemoRow: View {
         .background(EpochPalette.cream.opacity(0.76))
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
+}
+
+#Preview("Capsule Detail") {
+    let opened =
+        EpochPreviewData.sampleCapsules().first { $0.isOpened }
+        ?? EpochPreviewData.sampleCapsules()[0]
+    return NavigationStack {
+        CapsuleDetailView(capsule: opened, launchAction: .none)
+    }
+    .preferredColorScheme(.light)
 }

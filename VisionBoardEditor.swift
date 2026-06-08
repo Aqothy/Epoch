@@ -196,15 +196,18 @@ struct VisionBoardEditorView: View {
                 EpochMeshBackground()
                     .ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        canvasSection
-                        instructionsSection
-                        controlPanelSection
+                VStack(spacing: 0) {
+                    editorHeader
+
+                    GeometryReader { proxy in
+                        let isLandscape = proxy.size.width > proxy.size.height
+
+                        if isLandscape {
+                            landscapeLayout(width: proxy.size.width, height: proxy.size.height)
+                        } else {
+                            portraitLayout
+                        }
                     }
-                    .frame(maxWidth: 980)
-                    .padding(16)
-                    .frame(maxWidth: .infinity)
                 }
             }
             .overlay {
@@ -215,21 +218,7 @@ struct VisionBoardEditorView: View {
                     }
                 }
             }
-            .navigationTitle("Box cover")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        saveBoard()
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $textEditorState) { state in
                 VisionBoardTextEditorSheet(
                     title: state.mode.isEditing ? "Edit Text" : "Add Text",
@@ -258,46 +247,118 @@ struct VisionBoardEditorView: View {
         }
     }
 
-    private var canvasSection: some View {
-        EpochCard {
-            VStack(alignment: .leading, spacing: 18) {
-                EpochSectionHeader(
-                    eyebrow: "Box cover",
-                    title: "Build your box cover",
-                    detail:
-                        "Layer photos, stickers, words, and sketch marks until the cover feels like a keepsake."
-                )
+    // MARK: Layouts
 
-                VisionBoardCanvas(
-                    board: $board,
-                    selectedLayerID: $selectedLayerID,
-                    isDrawingEnabled: isDrawingEnabled,
-                    drawingColor: drawingColor
-                )
+    /// A slim custom top bar that replaces the navigation chrome so the canvas
+    /// gets the full height of the screen.
+    private var editorHeader: some View {
+        ZStack {
+            Text("Capsule cover")
+                .font(.epochHeadline)
+                .foregroundStyle(EpochPalette.ink)
+
+            HStack {
+                Button("Cancel") {
+                    dismiss()
+                }
+                .font(.epochBody)
+                .foregroundStyle(EpochPalette.ink)
+
+                Spacer()
+
+                Button {
+                    saveBoard()
+                } label: {
+                    Text("Save")
+                        .font(.epochSubheadline.weight(.bold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(EpochPalette.rose)
+                .controlSize(.regular)
             }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    /// Landscape-first: the canvas takes the whole stage, with the tool rail
+    /// sized to absorb the leftover horizontal space so the canvas can fill the
+    /// available height instead of leaving big vertical gaps.
+    private func landscapeLayout(width: CGFloat, height: CGFloat) -> some View {
+        let pad: CGFloat = 12
+        let spacing: CGFloat = 12
+        let availableHeight = max(height - pad * 2, 1)
+        // Width the canvas would need to be height-bound (fully use the height).
+        let canvasWidthIfHeightBound = availableHeight * VisionBoardDraft.coverAspectRatio
+        let slack = width - (pad * 2) - spacing - canvasWidthIfHeightBound
+        let railWidth = min(max(slack, 232), 320)
+
+        return HStack(spacing: spacing) {
+            canvasStage
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            toolRail
+                .frame(width: railWidth)
+        }
+        .padding(pad)
+    }
+
+    /// Portrait fallback: still usable, with a nudge toward the roomier
+    /// landscape canvas and the tools tucked below.
+    private var portraitLayout: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                rotateNudge
+                canvasStage
+                controlPanelSection
+            }
+            .frame(maxWidth: 980)
+            .padding(16)
+            .frame(maxWidth: .infinity)
         }
     }
 
-    private var instructionsSection: some View {
-        EpochCard {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("How it works")
-                    .font(.system(.headline, design: .rounded))
-                    .foregroundStyle(EpochPalette.ink)
+    private var canvasStage: some View {
+        VisionBoardCanvas(
+            board: $board,
+            selectedLayerID: $selectedLayerID,
+            isDrawingEnabled: isDrawingEnabled,
+            drawingColor: drawingColor
+        )
+        .shadow(color: EpochPalette.cocoa.opacity(0.18), radius: 22, y: 14)
+    }
 
-                Text(
-                    "A base photo is optional. Drag, pinch, and rotate text, photos, and stickers. Turn on Draw to sketch with your finger."
-                )
-                .font(.system(.footnote, design: .rounded))
-                .foregroundStyle(EpochPalette.cocoa)
-
-                if isLoadingBasePhoto || isLoadingPhotos || isLoadingSticker {
-                    Text(progressLabel)
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
-                        .foregroundStyle(EpochPalette.rose)
-                }
+    private var rotateNudge: some View {
+        Label("Rotate to landscape for more room to draw", systemImage: "rotate.right")
+            .font(.epochFootnote.weight(.semibold))
+            .foregroundStyle(EpochPalette.cocoa)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(
+                EpochPalette.cream.opacity(0.7),
+                in: RoundedRectangle(cornerRadius: EpochMetrics.control, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: EpochMetrics.control, style: .continuous)
+                    .strokeBorder(EpochPalette.peach.opacity(0.4), lineWidth: 1)
             }
-        }
+    }
+
+    private var toolRail: some View {
+        VisionBoardToolRail(
+            board: $board,
+            selectedLayerID: $selectedLayerID,
+            isDrawingEnabled: $isDrawingEnabled,
+            drawingColor: $drawingColor,
+            basePhotoItem: $basePhotoItem,
+            overlayPhotoItems: $overlayPhotoItems,
+            stickerItem: $stickerItem,
+            progressLabel: isProcessingMedia ? progressLabel : nil,
+            onAddText: presentAddText,
+            onEditSelectedText: beginEditingSelectedText,
+            onDeleteSelection: deleteSelectedLayer
+        )
     }
 
     private var controlPanelSection: some View {
@@ -309,15 +370,17 @@ struct VisionBoardEditorView: View {
             basePhotoItem: $basePhotoItem,
             overlayPhotoItems: $overlayPhotoItems,
             stickerItem: $stickerItem,
-            onAddText: {
-                textEditorState = VisionBoardTextEditorState(
-                    mode: .add,
-                    text: "",
-                    color: .white
-                )
-            },
+            onAddText: presentAddText,
             onEditSelectedText: beginEditingSelectedText,
             onDeleteSelection: deleteSelectedLayer
+        )
+    }
+
+    private func presentAddText() {
+        textEditorState = VisionBoardTextEditorState(
+            mode: .add,
+            text: "",
+            color: .white
         )
     }
 
@@ -838,6 +901,263 @@ private struct VisionBoardControlPanel: View {
     }
 }
 
+/// The vertical sidebar shown beside the canvas in landscape. Same tools as the
+/// portrait control panel, laid out as a scrollable column of full-width rows.
+private struct VisionBoardToolRail: View {
+    @Binding var board: VisionBoardDraft
+    @Binding var selectedLayerID: UUID?
+    @Binding var isDrawingEnabled: Bool
+    @Binding var drawingColor: UIColor
+    @Binding var basePhotoItem: PhotosPickerItem?
+    @Binding var overlayPhotoItems: [PhotosPickerItem]
+    @Binding var stickerItem: PhotosPickerItem?
+
+    let progressLabel: String?
+    let onAddText: () -> Void
+    let onEditSelectedText: () -> Void
+    let onDeleteSelection: () -> Void
+
+    private let drawingColors: [UIColor] = [
+        .systemYellow, .systemPink, .systemMint, .systemOrange, .white, .black,
+    ]
+
+    private var selectedLayer: VisionBoardLayer? {
+        guard let selectedLayerID else { return nil }
+        return board.layers.first(where: { $0.id == selectedLayerID })
+    }
+
+    private var hasCanvasActions: Bool {
+        board.baseAsset != nil || !board.drawingData.isEmpty || board.hasContent
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                EpochEyebrow("Cover tools")
+                Spacer(minLength: 0)
+                if let progressLabel {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(EpochPalette.rose)
+                        .accessibilityLabel(progressLabel)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 14)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    addGroup
+                    drawGroup
+                    if let selectedLayer {
+                        selectionGroup(for: selectedLayer)
+                    }
+                    if hasCanvasActions {
+                        canvasGroup
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 18)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(EpochCardSurface())
+    }
+
+    private var addGroup: some View {
+        toolGroup("Add") {
+            PhotosPicker(selection: $basePhotoItem, matching: .images) {
+                RailRow(
+                    icon: "photo.fill",
+                    title: board.baseAsset == nil ? "Base photo" : "Change base"
+                )
+            }
+            .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { stopDrawingIfNeeded() })
+
+            PhotosPicker(
+                selection: $overlayPhotoItems, maxSelectionCount: 6, matching: .images
+            ) {
+                RailRow(icon: "photo.on.rectangle.angled", title: "Add image")
+            }
+            .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { stopDrawingIfNeeded() })
+
+            PhotosPicker(selection: $stickerItem, matching: .images) {
+                RailRow(icon: "sparkles", title: "Add sticker")
+            }
+            .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { stopDrawingIfNeeded() })
+
+            Button {
+                stopDrawingIfNeeded()
+                onAddText()
+            } label: {
+                RailRow(icon: "textformat", title: "Add text")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var drawGroup: some View {
+        toolGroup("Draw") {
+            Button {
+                isDrawingEnabled.toggle()
+                selectedLayerID = nil
+            } label: {
+                RailRow(
+                    icon: isDrawingEnabled ? "hand.draw.fill" : "hand.draw",
+                    title: isDrawingEnabled ? "Drawing on" : "Draw",
+                    isActive: isDrawingEnabled
+                )
+            }
+            .buttonStyle(.plain)
+
+            if isDrawingEnabled {
+                HStack(spacing: 10) {
+                    ForEach(drawingColors, id: \.self) { color in
+                        Button {
+                            drawingColor = color
+                        } label: {
+                            Circle()
+                                .fill(Color(uiColor: color))
+                                .frame(width: 30, height: 30)
+                                .overlay {
+                                    Circle().strokeBorder(
+                                        drawingColor == color
+                                            ? EpochPalette.rose : Color.black.opacity(0.1),
+                                        lineWidth: drawingColor == color ? 3 : 1
+                                    )
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 2)
+            }
+        }
+    }
+
+    private func selectionGroup(for layer: VisionBoardLayer) -> some View {
+        toolGroup("Selected layer") {
+            if layer.content.isTextLayer {
+                Button(action: onEditSelectedText) {
+                    RailRow(icon: "textformat", title: "Edit text")
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button(role: .destructive, action: onDeleteSelection) {
+                RailRow(icon: "trash", title: "Remove layer", tint: EpochPalette.rose)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var canvasGroup: some View {
+        toolGroup("Canvas") {
+            if board.baseAsset != nil {
+                Button {
+                    board.baseAsset = nil
+                } label: {
+                    RailRow(icon: "photo.badge.arrow.down", title: "Remove base")
+                }
+                .buttonStyle(.plain)
+            }
+
+            if !board.drawingData.isEmpty {
+                Button(role: .destructive) {
+                    board.drawingData = Data()
+                } label: {
+                    RailRow(icon: "eraser", title: "Clear drawing", tint: EpochPalette.rose)
+                }
+                .buttonStyle(.plain)
+            }
+
+            if board.hasContent {
+                Button(role: .destructive) {
+                    board = VisionBoardDraft()
+                    selectedLayerID = nil
+                    isDrawingEnabled = false
+                } label: {
+                    RailRow(icon: "trash.slash", title: "Clear board", tint: EpochPalette.rose)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func toolGroup<Content: View>(
+        _ title: String, @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.epochEyebrow)
+                .tracking(1.5)
+                .foregroundStyle(EpochPalette.cocoa.opacity(0.7))
+
+            content()
+        }
+    }
+
+    private func stopDrawingIfNeeded() {
+        guard isDrawingEnabled else { return }
+        isDrawingEnabled = false
+        selectedLayerID = nil
+    }
+}
+
+private struct RailRow: View {
+    let icon: String
+    let title: String
+    var tint: Color = EpochPalette.ink
+    var isActive: Bool = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: EpochMetrics.control, style: .continuous)
+
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(isActive ? .white : EpochPalette.rose)
+                .frame(width: 24, height: 24)
+
+            Text(title)
+                .font(.epochSubheadline.weight(.semibold))
+                .foregroundStyle(isActive ? .white : tint)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                if isActive {
+                    EpochCoralMeshFill()
+                } else {
+                    Color.white.opacity(0.72)
+                }
+            }
+            .clipShape(shape)
+        }
+        .overlay {
+            shape.strokeBorder(
+                isActive ? Color.white.opacity(0.25) : EpochPalette.peach.opacity(0.4),
+                lineWidth: 1
+            )
+        }
+        .shadow(
+            color: isActive ? EpochPalette.rose.opacity(0.28) : .clear,
+            radius: 10, y: 6
+        )
+    }
+}
+
 private struct VisionBoardTextEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -1161,4 +1481,9 @@ extension VisionBoardTextEditorState.Mode {
         }
         return false
     }
+}
+
+#Preview("Vision Board Editor") {
+    VisionBoardEditorView(initialBoard: VisionBoardDraft()) { _ in }
+        .preferredColorScheme(.light)
 }

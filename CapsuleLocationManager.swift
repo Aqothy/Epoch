@@ -45,7 +45,7 @@ class CapsuleLocationManager: NSObject {
             manager.requestWhenInUseAuthorization()
         case .denied, .restricted:
             isRequestingLocation = false
-            errorMessage = "Allow location access to place this box here."
+            errorMessage = "Allow location access to place this capsule here."
         @unknown default:
             isRequestingLocation = false
             errorMessage = "This device reported an unknown location permission state."
@@ -71,7 +71,7 @@ extension CapsuleLocationManager: CLLocationManagerDelegate {
                 self.manager.requestLocation()
             case .denied, .restricted:
                 isRequestingLocation = false
-                errorMessage = "Allow location access to place this box here."
+                errorMessage = "Allow location access to place this capsule here."
             case .notDetermined:
                 break
             @unknown default:

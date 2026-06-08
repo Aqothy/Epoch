@@ -9,12 +9,16 @@ enum CapsuleComposerField: Hashable {
     case polaroidCaption(UUID)
 }
 
+/// Compact, title-first hero. It's the first thing in the sheet, so it leads
+/// with the capsule's name and the two facts that define it: when it opens and
+/// where it's buried.
 struct CreateCapsuleHeroCard: View {
     @Binding var title: String
     @Binding var description: String
     @Binding var unlockDate: Date
     @FocusState.Binding var focusedField: CapsuleComposerField?
 
+    let isEditingDraft: Bool
     let locationSummary: String?
     let isRequestingLocation: Bool
 
@@ -26,85 +30,186 @@ struct CreateCapsuleHeroCard: View {
     }
 
     var body: some View {
-        EpochCard {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("EPOCH")
-                            .font(.caption.weight(.bold))
-                            .tracking(2)
+        EpochCard(padding: 22) {
+            VStack(alignment: .leading, spacing: 16) {
+                EpochEyebrow(isEditingDraft ? "Draft Capsule" : "New Capsule")
+
+                TextField("Name this capsule", text: $title)
+                    .font(.epochTitle)
+                    .foregroundStyle(EpochPalette.ink)
+                    .focused($focusedField, equals: .title)
+
+                TextField(
+                    "Add a few words about why it matters…",
+                    text: $description, axis: .vertical
+                )
+                .font(.epochBody)
+                .foregroundStyle(EpochPalette.ink)
+                .lineLimit(2...5)
+                .focused($focusedField, equals: .description)
+
+                Rectangle()
+                    .fill(EpochPalette.peach.opacity(0.3))
+                    .frame(height: 1)
+                    .padding(.vertical, 2)
+
+                HStack(spacing: 12) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "calendar")
+                            .font(.epochCallout.weight(.bold))
                             .foregroundStyle(EpochPalette.rose)
-
-                        Text("Build a future you will want to open")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .foregroundStyle(EpochPalette.ink)
-                    }
-
-                    Spacer()
-
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .fill(Color.clear)
-                            .overlay {
-                                EpochCoralMeshFill()
-                                    .clipShape(
-                                        RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            }
-                            .frame(width: 76, height: 92)
-
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(EpochPalette.cream.opacity(0.9))
-                            .frame(width: 58, height: 68)
-                            .overlay(
-                                Image(systemName: "shippingbox.fill")
-                                    .font(.title2.weight(.bold))
-                                    .foregroundStyle(EpochPalette.rose)
-                            )
-                    }
-                    .rotationEffect(.degrees(-6))
-                    .shadow(color: EpochPalette.coral.opacity(0.18), radius: 18, y: 14)
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    TextField("Name this box...", text: $title)
-                        .font(.system(size: 22, weight: .semibold, design: .rounded))
-                        .foregroundStyle(EpochPalette.ink)
-                        .focused($focusedField, equals: .title)
-
-                    TextField(
-                        "Describe the feeling, the era, or why this box matters...",
-                        text: $description, axis: .vertical
-                    )
-                    .font(.system(.body, design: .rounded))
-                    .lineLimit(3, reservesSpace: true)
-                    .padding(14)
-                    .background(Color.white.opacity(0.72))
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .focused($focusedField, equals: .description)
-
-                    Divider()
-
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Open on")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(EpochPalette.cocoa)
-                            DatePicker(
-                                "", selection: unlockDateBinding, displayedComponents: [.date]
-                            )
-                            .labelsHidden()
-                        }
-
-                        Spacer()
-
-                        EpochPill(
-                            title: isRequestingLocation
-                                ? "Saving this spot..." : (locationSummary ?? "Finding your spot"),
-                            systemImage: "location.fill"
+                        Text("Opens")
+                            .font(.epochCallout.weight(.semibold))
+                            .foregroundStyle(EpochPalette.cocoa)
+                        DatePicker(
+                            "", selection: unlockDateBinding, displayedComponents: [.date]
                         )
+                        .labelsHidden()
                     }
+
+                    Spacer(minLength: 8)
+
+                    EpochPill(
+                        title: isRequestingLocation
+                            ? "Saving spot…" : (locationSummary ?? "Finding spot"),
+                        systemImage: "location.fill"
+                    )
                 }
             }
+        }
+    }
+}
+
+/// The cover/vision-board section. Shows a true 4:3 preview of the cover the way
+/// it will appear on the shelf, or an inviting "design a cover" call to action.
+struct CreateCapsuleCoverSection: View {
+    let coverImage: UIImage?
+    let hasVisionBoard: Bool
+    let onEditCover: () -> Void
+    let onRemoveCover: () -> Void
+
+    var body: some View {
+        EpochCard {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 12) {
+                    EpochSectionHeader(
+                        eyebrow: "Cover",
+                        title: "The face of your capsule",
+                        detail: "Photos, stickers, text & sketches."
+                    )
+
+                    Spacer(minLength: 12)
+
+                    if hasVisionBoard {
+                        Label("Saved", systemImage: "checkmark.circle.fill")
+                            .font(.epochCaption)
+                            .foregroundStyle(EpochPalette.ink)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(EpochPalette.cream.opacity(0.9), in: .capsule)
+                    }
+                }
+
+                coverBanner
+            }
+        }
+    }
+
+    private var coverBanner: some View {
+        Color.clear
+            .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
+            .overlay { coverContent }
+            .clipShape(RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous))
+            .overlay(alignment: .topTrailing) { coverActions }
+            .contentShape(.rect)
+            .onTapGesture {
+                EpochHaptics.tap()
+                onEditCover()
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(hasVisionBoard ? "Edit cover" : "Design a cover")
+    }
+
+    @ViewBuilder
+    private var coverContent: some View {
+        if let coverImage {
+            Image(uiImage: coverImage)
+                .resizable()
+                .scaledToFill()
+                .overlay {
+                    LinearGradient(
+                        colors: [.black.opacity(0.3), .clear],
+                        startPoint: .bottom,
+                        endPoint: .center
+                    )
+                }
+                .overlay(alignment: .bottomLeading) {
+                    Label("Tap to edit", systemImage: "wand.and.stars")
+                        .font(.epochCaption)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(.ultraThinMaterial, in: .capsule)
+                        .padding(14)
+                }
+        } else {
+            coverPlaceholder
+        }
+    }
+
+    private var coverPlaceholder: some View {
+        ZStack {
+            EpochPalette.cream.opacity(0.5)
+
+            HStack(spacing: 16) {
+                EpochCapsuleArtwork()
+                    .frame(width: 72, height: 72)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Design a cover")
+                        .font(.epochHeadline)
+                        .foregroundStyle(EpochPalette.ink)
+
+                    Text("Open the editor to make it yours.")
+                        .font(.epochFootnote)
+                        .foregroundStyle(EpochPalette.cocoa)
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "arrow.up.right")
+                    .font(.epochCallout.weight(.bold))
+                    .foregroundStyle(EpochPalette.rose)
+            }
+            .padding(20)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous)
+                .strokeBorder(
+                    EpochPalette.peach.opacity(0.6),
+                    style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])
+                )
+        }
+    }
+
+    @ViewBuilder
+    private var coverActions: some View {
+        if hasVisionBoard {
+            Button {
+                onRemoveCover()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(.black.opacity(0.4), in: .circle)
+                    .overlay { Circle().strokeBorder(.white.opacity(0.4), lineWidth: 1) }
+            }
+            .buttonStyle(.plain)
+            .padding(12)
+            .accessibilityLabel("Remove cover")
         }
     }
 }
@@ -117,9 +222,9 @@ struct CreateCapsuleNotesSection: View {
         EpochCard {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
-                    eyebrow: "Notes",
-                    title: "Leave a message for later",
-                    detail: "Jot down your thoughts, predictions, or inside jokes."
+                    eyebrow: "Words",
+                    title: "Leave a note",
+                    detail: "A message for your future self."
                 )
 
                 ForEach(notes.indices, id: \.self) { index in
@@ -181,124 +286,148 @@ struct CreateCapsuleNotesSection: View {
     }
 }
 
-struct CreateCapsuleEventSection: View {
+struct CreateCapsuleDetailsSection: View {
     let selectedEventSummary: String?
-    let onPickEvent: () -> Void
-
-    var body: some View {
-        EpochCard {
-            VStack(alignment: .leading, spacing: 16) {
-                EpochSectionHeader(
-                    eyebrow: "Context",
-                    title: "Tie it to a specific moment",
-                    detail: "Link this box to a concert, a birthday, or a big milestone."
-                )
-
-                Button(action: onPickEvent) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(
-                                selectedEventSummary == nil
-                                    ? "Pick an anchor event" : "Event attached"
-                            )
-                            .font(.system(.headline, design: .rounded))
-                            Text(
-                                selectedEventSummary
-                                    ?? "Give this box an event that instantly brings the moment back."
-                            )
-                            .font(.system(.subheadline, design: .rounded))
-                            .foregroundStyle(EpochPalette.cocoa)
-                            .multilineTextAlignment(.leading)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(EpochPalette.rose)
-                    }
-                    .padding(18)
-                    .background(EpochPalette.cream.opacity(0.72))
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-}
-
-struct CreateCapsuleLocationSection: View {
     let isRequestingLocation: Bool
     let locationSummary: String?
-    let errorMessage: String?
+    let locationErrorMessage: String?
+    let onPickEvent: () -> Void
     let onRefreshLocation: () -> Void
 
     var body: some View {
         EpochCard {
             VStack(alignment: .leading, spacing: 16) {
                 EpochSectionHeader(
-                    eyebrow: "Burial",
-                    title: "Save the spot",
-                    detail:
-                        "This box will be tied to this exact location."
+                    eyebrow: "Details",
+                    title: "Anchor & place",
+                    detail: "Tie it to a moment and the spot you’re burying it."
                 )
 
-                HStack(alignment: .top, spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(EpochPalette.peach.opacity(0.46))
-                            .frame(width: 54, height: 54)
-
-                        Image(
-                            systemName: isRequestingLocation
-                                ? "location.north.line.fill" : "location.fill"
-                        )
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(EpochPalette.rose)
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(locationTitle)
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(EpochPalette.ink)
-
-                        Text(locationDetail)
-                            .font(.system(.footnote, design: .rounded))
-                            .foregroundStyle(EpochPalette.cocoa)
-                    }
-
-                    Spacer()
+                VStack(spacing: 2) {
+                    eventRow
+                    rowDivider
+                    locationRow
                 }
-
-                Button("Refresh location") {
-                    EpochHaptics.tap()
-                    onRefreshLocation()
-                }
-                .buttonStyle(EpochSecondaryButtonStyle())
+                .padding(6)
+                .background(EpochPalette.cream.opacity(0.5))
+                .clipShape(RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous))
             }
         }
+    }
+
+    private var eventRow: some View {
+        Button {
+            EpochHaptics.tap()
+            onPickEvent()
+        } label: {
+            HStack(spacing: 14) {
+                DetailIconBadge(systemImage: "calendar.badge.clock")
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Anchor moment")
+                        .font(.epochHeadline)
+                        .foregroundStyle(EpochPalette.ink)
+
+                    Text(selectedEventSummary ?? "Link an event you’ll remember.")
+                        .font(.epochFootnote)
+                        .foregroundStyle(EpochPalette.cocoa)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(EpochPalette.rose)
+            }
+            .padding(12)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var locationRow: some View {
+        HStack(spacing: 14) {
+            DetailIconBadge(
+                systemImage: isRequestingLocation
+                    ? "location.north.line.fill" : "location.fill"
+            )
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(locationTitle)
+                    .font(.epochHeadline)
+                    .foregroundStyle(EpochPalette.ink)
+                    .lineLimit(2)
+
+                Text(locationDetail)
+                    .font(.epochFootnote)
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                EpochHaptics.tap()
+                onRefreshLocation()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(EpochPalette.rose)
+                    .frame(width: 40, height: 40)
+                    .background(.white.opacity(0.8), in: .circle)
+                    .overlay {
+                        Circle().strokeBorder(EpochPalette.peach.opacity(0.45), lineWidth: 1)
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Refresh location")
+        }
+        .padding(12)
+    }
+
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(EpochPalette.peach.opacity(0.28))
+            .frame(height: 1)
+            .padding(.horizontal, 12)
     }
 
     private var locationTitle: String {
         if let locationSummary {
             return locationSummary
         }
-        if let errorMessage {
-            return errorMessage
+        if let locationErrorMessage {
+            return locationErrorMessage
         }
-        return isRequestingLocation
-            ? "Finding your location..." : "Location permission needed"
+        return isRequestingLocation ? "Finding your location..." : "Location needed"
     }
 
     private var locationDetail: String {
         if locationSummary != nil {
-            return "This spot will be saved with the box automatically."
+            return "Saved with the capsule automatically."
         }
-        if errorMessage != nil {
+        if locationErrorMessage != nil {
             return "Try again after allowing location access."
         }
-        return
-            "We handle the coordinates so you can focus on the memories."
+        return "We handle the coordinates for you."
+    }
+}
+
+private struct DetailIconBadge: View {
+    let systemImage: String
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(EpochPalette.peach.opacity(0.46))
+                .frame(width: 46, height: 46)
+
+            Image(systemName: systemImage)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(EpochPalette.rose)
+        }
     }
 }
 
@@ -316,10 +445,9 @@ struct CreateCapsuleAudioSection: View {
         EpochCard {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
-                    eyebrow: "Voice",
-                    title: "Let them hear your voice",
-                    detail:
-                        "Nothing brings back a memory quite like the sound of your voice."
+                    eyebrow: "Sound",
+                    title: "Your voice",
+                    detail: "Record a memo or import a clip."
                 )
 
                 HStack(spacing: 16) {
@@ -469,9 +597,8 @@ struct CreateCapsuleVisualSection: View {
             VStack(alignment: .leading, spacing: 18) {
                 EpochSectionHeader(
                     eyebrow: "Memories",
-                    title: "Add the visuals",
-                    detail:
-                        "Pull together the photos, stickers, and videos that define this moment."
+                    title: "Photos & keepsakes",
+                    detail: "The visuals that define the moment."
                 )
 
                 ViewThatFits(in: .horizontal) {
@@ -695,129 +822,66 @@ private struct CreateCapsuleVideoPreviewCard: View {
     }
 }
 
-struct CreateCapsuleVisionBoardSection: View {
-    let coverImage: UIImage?
-    let hasVisionBoard: Bool
-    let onEditVisionBoard: () -> Void
-    let onRemoveVisionBoard: () -> Void
+/// A horizontal "table of contents" that lets the composer jump straight to a
+/// section. Doubles as a lightweight progress map so the long sheet feels
+/// navigable rather than like an endless scroll.
+enum CreateCapsuleAnchor: String, CaseIterable, Identifiable {
+    case cover
+    case words
+    case memories
+    case sound
+    case details
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .cover: "Cover"
+        case .words: "Words"
+        case .memories: "Memories"
+        case .sound: "Sound"
+        case .details: "Details"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .cover: "rectangle.portrait.on.rectangle.portrait.angled"
+        case .words: "text.alignleft"
+        case .memories: "photo.stack"
+        case .sound: "mic"
+        case .details: "mappin.and.ellipse"
+        }
+    }
+}
+
+struct CreateCapsuleSectionRail: View {
+    let onJump: (CreateCapsuleAnchor) -> Void
 
     var body: some View {
-        EpochCard {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .top, spacing: 12) {
-                    EpochSectionHeader(
-                        eyebrow: "Cover",
-                        title: "Design your box cover",
-                        detail:
-                            "Make the front feel like something worth keeping on a shelf."
-                    )
-
-                    Spacer(minLength: 12)
-
-                    Label(
-                        hasVisionBoard ? "Cover saved" : "Start designing",
-                        systemImage: hasVisionBoard ? "checkmark.circle.fill" : "sparkles"
-                    )
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(hasVisionBoard ? EpochPalette.ink : EpochPalette.rose)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(
-                        hasVisionBoard
-                            ? EpochPalette.cream.opacity(0.9) : EpochPalette.peach.opacity(0.28),
-                        in: Capsule()
-                    )
-                }
-
-                if let coverImage {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Image(uiImage: coverImage)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxWidth: .infinity)
-                            .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
-
-                        HStack(spacing: 12) {
-                            Button("Edit cover") {
-                                EpochHaptics.tap()
-                                onEditVisionBoard()
+        ScrollView(.horizontal) {
+            HStack(spacing: 9) {
+                ForEach(CreateCapsuleAnchor.allCases) { anchor in
+                    Button {
+                        EpochHaptics.tap()
+                        onJump(anchor)
+                    } label: {
+                        Label(anchor.title, systemImage: anchor.systemImage)
+                            .font(.epochCaption)
+                            .foregroundStyle(EpochPalette.ink)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(.white.opacity(0.78), in: .capsule)
+                            .overlay {
+                                Capsule().strokeBorder(EpochPalette.peach.opacity(0.4), lineWidth: 1)
                             }
-                            .buttonStyle(EpochSecondaryButtonStyle())
-
-                            Button("Remove cover", role: .destructive) {
-                                EpochHaptics.tap()
-                                onRemoveVisionBoard()
-                            }
-                            .buttonStyle(EpochSecondaryButtonStyle())
-                        }
-                    }
-                } else {
-                    Button(action: onEditVisionBoard) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack(alignment: .center, spacing: 16) {
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .fill(Color.clear)
-                                    .overlay {
-                                        EpochCoralMeshFill()
-                                            .clipShape(
-                                                RoundedRectangle(
-                                                    cornerRadius: 22, style: .continuous)
-                                            )
-                                    }
-                                    .frame(width: 92, height: 108)
-                                    .overlay(
-                                        Image(
-                                            systemName: hasVisionBoard
-                                                ? "paintpalette.fill" : "shippingbox.circle.fill"
-                                        )
-                                        .font(.system(size: 28, weight: .bold))
-                                        .foregroundStyle(Color.white.opacity(0.96))
-                                    )
-
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text(
-                                        "Use photos, stickers, text, and drawings to make it feel like a keepsake."
-                                    )
-                                    .font(.system(.subheadline, design: .rounded))
-                                    .foregroundStyle(EpochPalette.cocoa)
-                                    .multilineTextAlignment(.leading)
-                                }
-
-                                Spacer(minLength: 0)
-
-                                Image(systemName: "arrow.up.right.circle.fill")
-                                    .font(.system(size: 28, weight: .bold))
-                                    .foregroundStyle(EpochPalette.rose)
-                            }
-
-                            Label("Open the cover editor", systemImage: "wand.and.stars")
-                                .font(.system(.subheadline, design: .rounded).weight(.bold))
-                                .foregroundStyle(EpochPalette.ink)
-                        }
-                        .padding(20)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                                .fill(Color.clear)
-                                .overlay {
-                                    EpochPaperMeshFill()
-                                        .clipShape(
-                                            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                                        )
-                                }
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                                        .strokeBorder(
-                                            EpochPalette.peach.opacity(0.55),
-                                            lineWidth: 1.2
-                                        )
-                                }
-                        )
-                        .shadow(color: EpochPalette.coral.opacity(0.12), radius: 18, y: 10)
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .padding(.horizontal, 2)
+            .padding(.vertical, 2)
         }
+        .scrollIndicators(.hidden)
     }
 }
