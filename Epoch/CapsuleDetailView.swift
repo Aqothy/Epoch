@@ -521,15 +521,15 @@ private struct VoiceMemoRow: View {
     let isPaused: Bool
     let onTogglePlayback: () -> Void
     let onRestartPlayback: () -> Void
-
+    
     private var isAvailable: Bool {
         FileManager.default.fileExists(atPath: url.path)
     }
-
+    
     private var title: String {
         "Voice Memo \(index + 1)"
     }
-
+    
     private var subtitle: String {
         if !isAvailable {
             return "File unavailable on this device"
@@ -542,7 +542,7 @@ private struct VoiceMemoRow: View {
         }
         return "Tap play to listen"
     }
-
+    
     var body: some View {
         HStack(spacing: 14) {
             Button(action: onTogglePlayback) {
@@ -555,19 +555,19 @@ private struct VoiceMemoRow: View {
             }
             .buttonStyle(.plain)
             .disabled(!isAvailable)
-
+            
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(.headline, design: .rounded))
                     .foregroundStyle(EpochPalette.ink)
-
+                
                 Text(subtitle)
                     .font(.system(.footnote, design: .rounded))
                     .foregroundStyle(EpochPalette.cocoa)
             }
-
+            
             Spacer()
-
+            
             Button("Restart", action: onRestartPlayback)
                 .buttonStyle(EpochSecondaryButtonStyle())
                 .disabled(!isAvailable)
@@ -576,14 +576,4 @@ private struct VoiceMemoRow: View {
         .background(EpochPalette.cream.opacity(0.76))
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
-}
-
-#Preview("Capsule Detail") {
-    let opened =
-        EpochPreviewData.sampleCapsules().first { $0.isOpened }
-        ?? EpochPreviewData.sampleCapsules()[0]
-    return NavigationStack {
-        CapsuleDetailView(capsule: opened, launchAction: .none)
-    }
-    .preferredColorScheme(.light)
 }

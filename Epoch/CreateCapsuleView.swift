@@ -898,8 +898,3 @@ private struct CreateCapsuleFooter: View {
         )
     }
 }
-
-#Preview("Create Capsule") {
-    CreateCapsuleView()
-        .epochPreviewData()
-}

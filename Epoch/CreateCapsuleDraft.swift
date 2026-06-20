@@ -143,7 +143,7 @@ struct CreateCapsuleDraft {
             stickerData: stickers.map(\.data),
             coverImageData: visionBoard.coverImageData,
             coverDraftData: visionBoard.persistedEditorData,
-            audioFileNames: recordedAudioURLs.map(CapsuleMediaStorage.storedFileName),
+            audioFileNames: recordedAudioURLs.map { $0.lastPathComponent },
             videoFileNames: videoMemories.map(\.storageFileName)
         )
     }
@@ -168,7 +168,7 @@ struct CreateCapsuleDraft {
         capsule.stickerData = stickers.map(\.data)
         capsule.coverImageData = visionBoard.coverImageData
         capsule.coverDraftData = visionBoard.persistedEditorData
-        capsule.audioFileNames = recordedAudioURLs.map(CapsuleMediaStorage.storedFileName)
+        capsule.audioFileNames = recordedAudioURLs.map { $0.lastPathComponent }
         capsule.videoFileNames = videoMemories.map(\.storageFileName)
     }
 }

@@ -92,9 +92,10 @@ extension CapsuleLocationManager: CLLocationManagerDelegate {
             return
         }
 
-        let capturedLocation = CapsuleBurialLocation(coordinate: location.coordinate)
+        let coordinate = location.coordinate
 
         Task { @MainActor [weak self] in
+            let capturedLocation = CapsuleBurialLocation(coordinate: coordinate)
             self?.capturedLocation = capturedLocation
             self?.errorMessage = nil
             self?.isRequestingLocation = false

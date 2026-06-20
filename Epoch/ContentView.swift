@@ -558,5 +558,4 @@ private struct CapsuleNoSavedCapsulesState: View {
 
 #Preview("Library") {
     ContentView()
-        .epochPreviewData()
 }

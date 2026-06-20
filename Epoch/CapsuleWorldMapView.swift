@@ -146,7 +146,7 @@ private struct BuriedCapsulesEmptyState: View {
     }
 
     private var moleArtwork: some View {
-        Image("mole")
+        Image("Mole")
             .resizable()
             .scaledToFit()
             .frame(width: 168, height: 168)
@@ -538,9 +538,4 @@ private struct CapsuleMapRowThumbnail: View {
             coverImage = newValue.flatMap(UIImage.init(data:))
         }
     }
-}
-
-#Preview("World Map") {
-    CapsuleWorldMapView(capsules: EpochPreviewData.sampleCapsules())
-        .preferredColorScheme(.light)
 }

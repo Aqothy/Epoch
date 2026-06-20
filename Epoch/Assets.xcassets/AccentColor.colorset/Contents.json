@@ -1,7 +1,6 @@
 {
-  "images" : [
+  "colors" : [
     {
-      "filename" : "mole.png",
       "idiom" : "universal"
     }
   ],

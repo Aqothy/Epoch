@@ -26,9 +26,20 @@ private struct PersistedVisionBoardDraft: Codable {
     var drawingData: Data
     var coverImageData: Data?
 
+    @MainActor
     init(_ draft: VisionBoardDraft) {
-        baseAsset = draft.baseAsset.map(PersistedVisualAsset.init)
-        layers = draft.layers.map(PersistedVisionBoardLayer.init)
+        if let baseAsset = draft.baseAsset {
+            self.baseAsset = PersistedVisualAsset(baseAsset)
+        } else {
+            self.baseAsset = nil
+        }
+
+        var persistedLayers: [PersistedVisionBoardLayer] = []
+        persistedLayers.reserveCapacity(draft.layers.count)
+        for layer in draft.layers {
+            persistedLayers.append(PersistedVisionBoardLayer(layer))
+        }
+        layers = persistedLayers
         drawingData = draft.drawingData
         coverImageData = draft.coverImageData
     }
