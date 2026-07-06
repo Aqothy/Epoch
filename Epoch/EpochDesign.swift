@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Palette
-
 enum EpochPalette {
     static let cream = Color(red: 1, green: 247.0 / 255.0, blue: 205.0 / 255.0)
     static let peach = Color(red: 253.0 / 255.0, green: 195.0 / 255.0, blue: 161.0 / 255.0)
@@ -12,8 +10,6 @@ enum EpochPalette {
     static let cocoa = Color(red: 0.49, green: 0.35, blue: 0.29)
 }
 
-// MARK: - Metrics
-
 /// Centralised radii so every surface shares the same rounding language.
 enum EpochMetrics {
     static let card: CGFloat = 28
@@ -21,8 +17,6 @@ enum EpochMetrics {
     static let control: CGFloat = 18
     static let inset: CGFloat = 20
 }
-
-// MARK: - Typography
 
 /// A two-voice type system: an editorial serif for marquee moments (titles,
 /// heroes, section headings) paired with SF Rounded for body and controls.
@@ -61,8 +55,6 @@ struct EpochEyebrow: View {
     }
 }
 
-// MARK: - Haptics
-
 enum EpochHaptics {
     @MainActor
     static func tap() {
@@ -79,8 +71,6 @@ enum EpochHaptics {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 }
-
-// MARK: - Backgrounds & fills
 
 /// Atmospheric sunset light. A soft mesh gives the whole app depth instead of a
 /// flat wash, while staying pale enough that white cards read cleanly on top.
@@ -177,8 +167,6 @@ struct EpochShadeMeshFill: View {
     }
 }
 
-// MARK: - Surfaces
-
 /// The shared paper-card surface: a faint top-lit gradient, a hairline warm
 /// border, and a layered soft shadow so cards feel tactile and lift off the page.
 struct EpochCardSurface: View {
@@ -226,8 +214,6 @@ struct EpochCard<Content: View>: View {
             .background(EpochCardSurface(cornerRadius: cornerRadius))
     }
 }
-
-// MARK: - Building blocks
 
 /// The hand-drawn keepsake-capsule illustration, used in place of a generic capsule
 /// glyph across heroes, empty states, and cover placeholders.
@@ -332,8 +318,6 @@ struct EpochStatusTag: View {
     }
 }
 
-// MARK: - Button styles
-
 struct EpochPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -387,8 +371,6 @@ struct EpochSecondaryButtonStyle: ButtonStyle {
             .animation(.spring(response: 0.22, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
-
-// MARK: - Keepsake elements
 
 struct StickyNoteCard<Content: View>: View {
     let tint: Color

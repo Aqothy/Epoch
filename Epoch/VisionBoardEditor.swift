@@ -247,8 +247,6 @@ struct VisionBoardEditorView: View {
         }
     }
 
-    // MARK: Layouts
-
     /// A slim custom top bar that replaces the navigation chrome so the canvas
     /// gets the full height of the screen.
     private var editorHeader: some View {

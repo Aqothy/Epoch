@@ -87,6 +87,13 @@ enum VideoMemorySupport {
         return max(0, seconds)
     }
 
+    // Known issue: for some device-recorded HDR (Dolby Vision) clips this
+    // returns solid-black frames even though AVPlayer plays them fine.
+    // Forcing SDR, `.matchSource`, an AVPlayerItemVideoOutput fallback, and
+    // a BT.709 video composition were all tried and the device still
+    // produced black frames, so the machinery was removed. Only the
+    // create-capsule flow uses this preview; the AR video card doesn't
+    // extract frames at all (deliberately a black panel + play badge).
     private static func makePreviewImage(for asset: AVURLAsset, duration: TimeInterval) async
         -> UIImage
     {
@@ -96,7 +103,7 @@ enum VideoMemorySupport {
 
         let sampleTime =
             duration.isFinite && duration > 0
-            ? min(duration * 0.2, 1)
+            ? min(duration * 0.2, 3)
             : 0
         let time = CMTime(seconds: sampleTime, preferredTimescale: 600)
 
@@ -169,7 +176,7 @@ struct EpochVideoPlayer: View {
                     .fill(Color.clear)
                     .overlay {
                         EpochCoralMeshFill()
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .clipShape(.rect(cornerRadius: 22))
                     }
                     .overlay {
                         Image(systemName: "video.fill")
@@ -179,7 +186,7 @@ struct EpochVideoPlayer: View {
             }
         }
         .aspectRatio(16 / 10, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(.rect(cornerRadius: 22))
         .overlay(alignment: .topTrailing) {
             if let durationLabel {
                 Text(durationLabel)
@@ -188,7 +195,7 @@ struct EpochVideoPlayer: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(Color.black.opacity(0.68))
-                    .clipShape(Capsule())
+                    .clipShape(.capsule)
                     .padding(12)
             }
         }
@@ -222,7 +229,7 @@ struct VisualPickerLabel: View {
                 .padding(.vertical, 10)
                 .foregroundStyle(EpochPalette.ink)
                 .background(EpochPalette.cream.opacity(0.92))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(.rect(cornerRadius: 14))
         }
     }
 }

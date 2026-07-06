@@ -223,8 +223,6 @@ private struct CapsuleLibraryView: View {
     }
 }
 
-// MARK: - Collection grid
-
 private struct CapsuleGrid: View {
     let capsules: [TimeCapsule]
     let onSelect: (TimeCapsule) -> Void
@@ -356,8 +354,6 @@ private struct CapsulePressStyle: ButtonStyle {
     }
 }
 
-// MARK: - Drafts
-
 private struct CapsuleDraftShelf: View {
     let capsules: [TimeCapsule]
     let onEditDraft: (TimeCapsule) -> Void
@@ -479,8 +475,6 @@ private struct CapsuleDraftThumbnail: View {
         }
     }
 }
-
-// MARK: - Empty states
 
 private struct CapsuleEmptyState: View {
     let onCreateCapsule: () -> Void
