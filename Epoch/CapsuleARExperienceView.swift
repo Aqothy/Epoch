@@ -10,13 +10,25 @@ struct CapsuleARExperienceView: View {
     let isUnlocked: Bool
     let onCapsuleTapped: () -> Void
 
+    private var canvasPreview: Bool {
+        ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+    }
+
     @State private var hasPlacedCapsule = false
     @State private var isCompletingOpen = false
     @State private var statusMessage = "Tap a flat surface to place the capsule."
     @State private var holdProgress: Double = 0
+    @State private var selectedItem: ARPreviewItem?
+    @State private var mode: ARExperienceMode = .exploration
+    @State private var hasOpenedCapsule = false
+    @State private var curatedItems: [ARPreviewItem]?
+    @State private var stickerImages: [UIImage] = []
 
     private var openPrompt: String {
-        isUnlocked
+        if hasOpenedCapsule {
+            return "Walk around and tap a memory to relive it."
+        }
+        return isUnlocked
             ? "Hold the capsule to open it."
             : "Hold the capsule for a quick preview."
     }
@@ -27,87 +39,76 @@ struct CapsuleARExperienceView: View {
                 CapsuleARCameraView(
                     capsuleTitle: capsule.displayTitle,
                     coverImage: capsule.coverImage,
+                    selectedItem: selectedItem,
+                    curatedItems: curatedItems,
+                    stickerImages: stickerImages,
+                    isUnlocked: isUnlocked,
+                    isPagesModeActive: mode == .pages,
                     onPlacementStateChanged: { hasPlacedCapsule = $0 },
                     onStatusMessageChanged: { statusMessage = $0 },
                     onHoldProgressChanged: { holdProgress = $0 },
-                    onCapsuleTapped: completeOpenFlow
+                    onCapsuleOpened: handleCapsuleOpened,
+                    onPreviewCompleted: completeOpenFlow,
+                    onItemSelected: { item in
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            selectedItem = item
+                        }
+                    },
+                    onPagesRequested: { switchMode(to: .pages) },
+                    canvasPreview: canvasPreview
                 )
                 .ignoresSafeArea()
             } else {
                 CapsuleARUnsupportedView()
             }
 
-            overlayContent
+            CapsuleARHeadsUpOverlay(
+                capsuleTitle: capsule.displayTitle,
+                statusMessage: statusMessage,
+                guidanceMessage: hasPlacedCapsule
+                    ? openPrompt : "Move slowly so ARKit can map the room.",
+                holdProgress: holdProgress,
+                showsPagesButton: hasOpenedCapsule,
+                onViewPages: { switchMode(to: .pages) },
+                onClose: { dismiss() }
+            )
+
+            if let selectedItem {
+                ARMemoryDetailOverlay(item: selectedItem) {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        self.selectedItem = nil
+                    }
+                }
+                .transition(.opacity)
+            }
+
+            if mode == .pages {
+                CapsulePagesOverlay(
+                    capsule: capsule,
+                    onBackToAR: { switchMode(to: .exploration) },
+                    onClose: { dismiss() }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .background(.black)
         .statusBarHidden()
+        .task {
+            guard curatedItems == nil else { return }
+            stickerImages = capsule.stickerData.compactMap(UIImage.init(data:))
+            curatedItems = await ARMemoryCurator.curate(from: capsule)
+        }
     }
 
-    private var overlayContent: some View {
-        VStack(spacing: 0) {
-            topBar
-            Spacer()
-            if holdProgress > 0 {
-                holdProgressRing
-                    .padding(.bottom, 20)
-                    .transition(.opacity)
-            }
-            instructionCard
+    private func switchMode(to newMode: ARExperienceMode) {
+        withAnimation(.easeInOut(duration: 0.28)) {
+            mode = newMode
         }
-        .ignoresSafeArea(edges: .bottom)
-        .animation(.easeInOut(duration: 0.2), value: holdProgress > 0)
     }
 
-    private var holdProgressRing: some View {
-        ZStack {
-            Circle()
-                .stroke(Color.white.opacity(0.25), lineWidth: 5)
-            Circle()
-                .trim(from: 0, to: holdProgress)
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.linear(duration: 0.05), value: holdProgress)
-        }
-        .frame(width: 64, height: 64)
-    }
-
-    private var topBar: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(capsule.displayTitle)
-                    .font(.system(.headline, design: .rounded).weight(.bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-            }
-
-            Spacer(minLength: 12)
-
-            Button("Close") {
-                dismiss()
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.black.opacity(0.45))
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 18)
-    }
-
-    private var instructionCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(statusMessage)
-                .font(.system(.body, design: .rounded).weight(.semibold))
-                .foregroundStyle(.white)
-
-            Text(hasPlacedCapsule ? openPrompt : "Move slowly so ARKit can map the room.")
-                .font(.system(.footnote, design: .rounded))
-                .foregroundStyle(.white.opacity(0.78))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color.black.opacity(0.62))
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 24)
+    private func handleCapsuleOpened() {
+        hasOpenedCapsule = true
+        onCapsuleTapped()
     }
 
     private func completeOpenFlow() {
@@ -120,6 +121,123 @@ struct CapsuleARExperienceView: View {
             try? await Task.sleep(for: .milliseconds(250))
             onCapsuleTapped()
         }
+    }
+}
+
+/// The HUD layered over the AR feed: title/close bar up top, the
+/// hold-progress ring, and the status instruction card along the bottom.
+private struct CapsuleARHeadsUpOverlay: View {
+    let capsuleTitle: String
+    let statusMessage: String
+    let guidanceMessage: String
+    let holdProgress: Double
+    let showsPagesButton: Bool
+    let onViewPages: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            CapsuleARTopBar(
+                capsuleTitle: capsuleTitle,
+                showsPagesButton: showsPagesButton,
+                onViewPages: onViewPages,
+                onClose: onClose
+            )
+            Spacer()
+            if holdProgress > 0 {
+                CapsuleARHoldProgressRing(progress: holdProgress)
+                    .padding(.bottom, 20)
+                    .transition(.opacity)
+            }
+            CapsuleARInstructionCard(
+                statusMessage: statusMessage,
+                guidanceMessage: guidanceMessage,
+                showsPagesButton: showsPagesButton,
+                onViewPages: onViewPages
+            )
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .animation(.easeInOut(duration: 0.2), value: holdProgress > 0)
+    }
+}
+
+private struct CapsuleARTopBar: View {
+    let capsuleTitle: String
+    let showsPagesButton: Bool
+    let onViewPages: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(capsuleTitle)
+                .font(.system(.headline, design: .rounded).weight(.bold))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+
+            Spacer(minLength: 12)
+
+            if showsPagesButton {
+                Button("View as Pages", systemImage: "rectangle.grid.2x2", action: onViewPages)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.black.opacity(0.45))
+            }
+
+            Button("Close", action: onClose)
+                .buttonStyle(.borderedProminent)
+                .tint(Color.black.opacity(0.45))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
+    }
+}
+
+private struct CapsuleARHoldProgressRing: View {
+    let progress: Double
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.white.opacity(0.25), lineWidth: 5)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 0.05), value: progress)
+        }
+        .frame(width: 64, height: 64)
+    }
+}
+
+private struct CapsuleARInstructionCard: View {
+    let statusMessage: String
+    let guidanceMessage: String
+    let showsPagesButton: Bool
+    let onViewPages: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(statusMessage)
+                .font(.system(.body, design: .rounded).weight(.semibold))
+                .foregroundStyle(.white)
+
+            Text(guidanceMessage)
+                .font(.system(.footnote, design: .rounded))
+                .foregroundStyle(.white.opacity(0.78))
+
+            if showsPagesButton {
+                Button("See everything", systemImage: "rectangle.grid.2x2", action: onViewPages)
+                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.white.opacity(0.16))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color.black.opacity(0.62))
+        .clipShape(.rect(cornerRadius: 24))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
     }
 }
 
@@ -146,17 +264,28 @@ private struct CapsuleARUnsupportedView: View {
 private struct CapsuleARCameraView: UIViewRepresentable {
     let capsuleTitle: String
     let coverImage: UIImage?
+    let selectedItem: ARPreviewItem?
+    let curatedItems: [ARPreviewItem]?
+    let stickerImages: [UIImage]
+    let isUnlocked: Bool
+    let isPagesModeActive: Bool
     let onPlacementStateChanged: (Bool) -> Void
     let onStatusMessageChanged: (String) -> Void
     let onHoldProgressChanged: (Double) -> Void
-    let onCapsuleTapped: () -> Void
+    let onCapsuleOpened: () -> Void
+    let onPreviewCompleted: () -> Void
+    let onItemSelected: (ARPreviewItem) -> Void
+    let onPagesRequested: () -> Void
+    let canvasPreview: Bool
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
     }
 
     func makeUIView(context: Context) -> ARView {
-        let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
+        let arView = ARView(
+            frame: .zero, cameraMode: canvasPreview ? .nonAR : .ar,
+            automaticallyConfigureSession: false)
         context.coordinator.attach(to: arView)
         context.coordinator.configureSession()
         return arView
@@ -164,9 +293,13 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
     func updateUIView(_ uiView: ARView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.syncItemSelection()
+        context.coordinator.syncPagesMode()
+        context.coordinator.warmTexturesIfNeeded()
     }
 
     static func dismantleUIView(_ uiView: ARView, coordinator: Coordinator) {
+        coordinator.tearDown()
         uiView.session.pause()
     }
 
@@ -177,6 +310,10 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             let lidPivot: Entity?
         }
 
+        /// The center of the opened capsule's mouth in the anchor's space:
+        /// just above the body's top face, where the burst erupts from.
+        private static let capsuleMouthPosition = SIMD3<Float>(0, 0.13, 0)
+
         var parent: CapsuleARCameraView
 
         private weak var arView: ARView?
@@ -185,10 +322,28 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         private var capsuleAnchor: AnchorEntity?
         private var capsuleBaseTransform: Transform?
         private var isOpeningCapsule = false
+        private var hasOpenedCapsule = false
+        private var hasWarmedTextures = false
         private var openSequenceTask: Task<Void, Never>?
         private var holdFeedbackTask: Task<Void, Never>?
         private var holdingCapsule = false
         private var holdStartTime: Date?
+        private let burstChoreographer = ARBurstChoreographer()
+        private var pendingFocusItemID: UUID?
+        private var wasPagesModeActive = false
+        private var pagesHideTask: Task<Void, Never>?
+        /// The pre-open hold-to-open recognizer. Disabled once the capsule
+        /// opens: recognizing on every touch, it would otherwise win UIKit's
+        /// gesture exclusivity and block the drag pan from ever beginning.
+        private weak var holdGesture: UILongPressGestureRecognizer?
+
+        /// True while a floating memory is flying to the camera or its detail
+        /// overlay is up; every other gesture stays inert until it ends.
+        private var isInteractingWithMemory: Bool {
+            parent.selectedItem != nil
+                || burstChoreographer.focusedItem != nil
+                || pendingFocusItemID != nil
+        }
 
         init(parent: CapsuleARCameraView) {
             self.parent = parent
@@ -206,6 +361,14 @@ private struct CapsuleARCameraView: UIViewRepresentable {
                 target: self, action: #selector(handleLongPress(_:)))
             holdGesture.minimumPressDuration = 0.05
             arView.addGestureRecognizer(holdGesture)
+            self.holdGesture = holdGesture
+
+            // Drives hold-free dragging of the floating memories once the
+            // capsule is open. Pan only begins on movement, so plain taps
+            // never reach it.
+            let panGesture = UIPanGestureRecognizer(
+                target: self, action: #selector(handlePan(_:)))
+            arView.addGestureRecognizer(panGesture)
         }
 
         @MainActor
@@ -220,33 +383,155 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
 
             arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
-            parent.onStatusMessageChanged("Tap a floor or table to place your capsule.")
-            parent.onPlacementStateChanged(false)
+
+            // `makeUIView` calls this in the middle of the SwiftUI view
+            // update; publishing state synchronously from here is undefined
+            // behavior ("Modifying state during view update"). Defer the
+            // initial status to the next run-loop turn.
+            Task { @MainActor in
+                self.parent.onStatusMessageChanged("Tap a floor or table to place your capsule.")
+                self.parent.onPlacementStateChanged(false)
+            }
+        }
+
+        /// Stops everything the coordinator animates or plays; called when
+        /// the AR cover is dismissed.
+        @MainActor
+        func tearDown() {
+            openSequenceTask?.cancel()
+            holdFeedbackTask?.cancel()
+            pagesHideTask?.cancel()
+            burstChoreographer.clear()
+            ARMemoryCardFactory.clearEntityCache()
+        }
+
+        /// Ends the fly-to-camera focus once SwiftUI clears the selected item
+        /// (overlay dismissed). Called from `updateUIView`, so it must no-op
+        /// while a focus flight is still in progress.
+        @MainActor
+        func syncItemSelection() {
+            guard parent.selectedItem == nil, pendingFocusItemID == nil else { return }
+            burstChoreographer.endFocus()
+        }
+
+        /// Entering pages mode silences the orbs and — once the slide-up
+        /// transition has covered the camera — hides the AR view so its
+        /// rendering stops competing with the scrolling 2D layer. The
+        /// session itself keeps running, so returning is instant.
+        @MainActor
+        func syncPagesMode() {
+            let isActive = parent.isPagesModeActive
+            guard isActive != wasPagesModeActive else { return }
+            wasPagesModeActive = isActive
+            pagesHideTask?.cancel()
+
+            if isActive {
+                burstChoreographer.stopOrbAudio()
+                pagesHideTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled, self.parent.isPagesModeActive else { return }
+                    self.arView?.isHidden = true
+                }
+            } else {
+                arView?.isHidden = false
+            }
+        }
+
+        /// Pre-builds the burst's entities as soon as curation delivers the
+        /// items — long before the user finishes the two-second hold — so
+        /// open time is pure animation.
+        @MainActor
+        func warmTexturesIfNeeded() {
+            guard !hasWarmedTextures, let items = parent.curatedItems else { return }
+            hasWarmedTextures = true
+            ARMemoryCardFactory.warmEntityCache(for: items)
         }
 
         @MainActor
         @objc
         private func handleTap(_ recognizer: UITapGestureRecognizer) {
             guard let arView else { return }
-            guard !isOpeningCapsule else { return }
+            guard !isOpeningCapsule, !isInteractingWithMemory, !parent.isPagesModeActive else {
+                return
+            }
+
+            // A zoomed sticker goes home on the next tap, wherever it lands.
+            if burstChoreographer.hasFocusedSticker {
+                EpochHaptics.tap()
+                burstChoreographer.endStickerFocus()
+                return
+            }
 
             let location = recognizer.location(in: arView)
+            let tappedEntity = arView.entity(at: location)
 
-            if let tappedEntity = arView.entity(at: location), entityBelongsToCapsule(tappedEntity)
+            if let tappedEntity, let item = burstChoreographer.previewItem(containing: tappedEntity) {
+                handleMemoryTap(item)
+                return
+            }
+
+            if let tappedEntity,
+                burstChoreographer.focusSticker(
+                    containing: tappedEntity, cameraTransform: arView.cameraTransform)
             {
-                playShakeAnimation()
                 EpochHaptics.tap()
+                return
+            }
+
+            if let tappedEntity, entityBelongsToCapsule(tappedEntity) {
+                if !hasOpenedCapsule {
+                    playShakeAnimation()
+                    EpochHaptics.tap()
+                }
                 return
             }
 
             placeOrMoveCapsule(at: location)
         }
 
+        /// Flies the tapped memory toward the camera, then hands it to SwiftUI
+        /// for the detail overlay.
+        @MainActor
+        private func handleMemoryTap(_ item: ARPreviewItem) {
+            guard let arView else { return }
+
+            // The "+N more" card switches to pages mode instead of
+            // presenting a detail overlay.
+            guard item.kind != .more else {
+                EpochHaptics.tap()
+                parent.onPagesRequested()
+                return
+            }
+
+            // Orbs toggle their audio in place — no flight, no overlay.
+            guard item.kind != .audio else {
+                EpochHaptics.tap()
+                burstChoreographer.toggleOrbAudio(for: item)
+                return
+            }
+
+            EpochHaptics.tap()
+            pendingFocusItemID = item.id
+            Task { @MainActor in
+                let focused = await burstChoreographer.focus(
+                    on: item,
+                    cameraTransform: arView.cameraTransform
+                )
+                pendingFocusItemID = nil
+                if focused {
+                    parent.onItemSelected(item)
+                }
+            }
+        }
+
         @MainActor
         @objc
         private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
             guard let arView else { return }
-            guard !isOpeningCapsule else { return }
+            guard
+                !isOpeningCapsule, !hasOpenedCapsule, !isInteractingWithMemory,
+                !parent.isPagesModeActive
+            else { return }
 
             let location = recognizer.location(in: arView)
 
@@ -281,6 +566,41 @@ private struct CapsuleARCameraView: UIViewRepresentable {
                 holdFeedbackTask?.cancel()
                 holdFeedbackTask = nil
                 parent.onHoldProgressChanged(0)
+            default:
+                break
+            }
+        }
+
+        /// Dragging a floating memory carries it around the scene; releasing
+        /// drops it where it is. The pan begins only once the finger moves,
+        /// so taps (bring-forward) are untouched.
+        @MainActor
+        @objc
+        private func handlePan(_ recognizer: UIPanGestureRecognizer) {
+            guard let arView, hasOpenedCapsule else { return }
+            guard
+                !isOpeningCapsule, !isInteractingWithMemory, !parent.isPagesModeActive,
+                !burstChoreographer.hasFocusedSticker
+            else { return }
+
+            let location = recognizer.location(in: arView)
+
+            switch recognizer.state {
+            case .began:
+                if let tappedEntity = arView.entity(at: location),
+                    burstChoreographer.beginDrag(
+                        containing: tappedEntity,
+                        cameraPosition: arView.cameraTransform.translation)
+                {
+                    EpochHaptics.tap()
+                }
+            case .changed:
+                if let ray = arView.ray(through: location) {
+                    burstChoreographer.updateDrag(
+                        rayOrigin: ray.origin, rayDirection: ray.direction)
+                }
+            case .ended, .cancelled, .failed:
+                burstChoreographer.endDrag()
             default:
                 break
             }
@@ -341,6 +661,14 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         @MainActor
         private func placeOrMoveCapsule(at location: CGPoint) {
             guard let arView else { return }
+
+            // Once the capsule is open its burst is anchored to this spot;
+            // re-placing would orphan the floating memories.
+            guard !hasOpenedCapsule else {
+                parent.onStatusMessageChanged(
+                    "The capsule is open — tap a memory, or view as pages.")
+                return
+            }
 
             guard
                 let raycastResult = arView.raycast(
@@ -439,6 +767,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             guard let capsuleEntity else { return }
 
             isOpeningCapsule = true
+            parent.onHoldProgressChanged(0)
             parent.onStatusMessageChanged("Opening capsule...")
             EpochHaptics.emphasis()
 
@@ -459,8 +788,77 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             openSequenceTask?.cancel()
             openSequenceTask = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(650))
-                self.parent.onCapsuleTapped()
+                guard !Task.isCancelled else { return }
+
+                if self.parent.isUnlocked {
+                    await self.playMemoryBurst()
+                } else {
+                    // Locked preview: the lid closes the show — hand control
+                    // back so the cover dismisses like it always has.
+                    self.parent.onPreviewCompleted()
+                }
             }
+        }
+
+        /// Bursts the curated memories out of the open capsule, then unlocks
+        /// exploration: memory taps, the pages toggle, and the "mark opened"
+        /// callback — without ever dismissing the AR cover.
+        @MainActor
+        private func playMemoryBurst() async {
+            guard let arView, let anchor = capsuleAnchor else { return }
+
+            guard let items = await waitForCuratedItems() else { return }
+            let cameraPosition = anchor.convert(
+                position: arView.cameraTransform.translation, from: nil)
+
+            burstChoreographer.playBurst(
+                items: items,
+                stickerImages: parent.stickerImages,
+                in: ARBurstChoreographer.SceneContext(
+                    container: anchor,
+                    mouthPosition: Self.capsuleMouthPosition,
+                    cameraPosition: cameraPosition
+                )
+            )
+
+            // Give every card time to launch (staggered) and settle before
+            // exploration begins.
+            try? await Task.sleep(
+                for: burstChoreographer.settleDelay(forItemCount: items.count))
+            guard !Task.isCancelled else { return }
+
+            hasOpenedCapsule = true
+            isOpeningCapsule = false
+            holdGesture?.isEnabled = false
+            parent.onStatusMessageChanged(
+                items.isEmpty
+                    ? "This capsule has no memories to float — view it as pages."
+                    : "Explore your memories — tap one."
+            )
+            parent.onCapsuleOpened()
+        }
+
+        /// The curation runs async at cover appear; by the time a user has
+        /// placed the capsule and held it for two seconds it is almost always
+        /// done. If it is still preparing after a short grace period, keep the
+        /// capsule open in a loading state instead of falsely completing with
+        /// no memories.
+        @MainActor
+        private func waitForCuratedItems() async -> [ARPreviewItem]? {
+            let loadingMessageDeadline = ContinuousClock.now + .seconds(4)
+            var hasShownLoadingMessage = false
+
+            while parent.curatedItems == nil {
+                if !hasShownLoadingMessage, ContinuousClock.now >= loadingMessageDeadline {
+                    hasShownLoadingMessage = true
+                    parent.onStatusMessageChanged("Preparing your memories…")
+                }
+
+                try? await Task.sleep(for: .milliseconds(100))
+                if Task.isCancelled { return nil }
+            }
+
+            return parent.curatedItems
         }
 
         @MainActor
