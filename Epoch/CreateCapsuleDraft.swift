@@ -24,7 +24,8 @@ struct CreateCapsuleDraft {
     init(capsule: TimeCapsule) {
         title = capsule.title
         capsuleDescription = capsule.capsuleDescription
-        unlockDate = capsule.unlockDate
+        unlockDate = max(
+            capsule.unlockDate, Calendar.autoupdatingCurrent.startOfDay(for: Date()))
         notes = capsule.textNotes.map { CapsuleNoteDraft(text: $0) }
         if notes.isEmpty {
             notes = [CapsuleNoteDraft()]

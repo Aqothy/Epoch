@@ -54,7 +54,8 @@ struct CreateCapsuleView: View {
     @State private var hasLoadedStoredVideos = false
     @State private var isShowingCancelConfirmation = false
     @State private var previewedVideo: DraftVideoMemory?
-    @State private var pendingJumpAnchor: CreateCapsuleAnchor?
+    @State private var step: ComposerStep = .words
+    @State private var sealCeremonyStart: Date?
     @State private var originalAudioURLs: Set<URL>
     @State private var originalVideoURLs: Set<URL>
     @State private var mediaURLsPendingDeletion: Set<URL> = []
@@ -107,38 +108,25 @@ struct CreateCapsuleView: View {
         draft.hasUserContent && !hasPersistedProgress
     }
 
-    private var navigationTitle: String {
-        editingCapsule == nil ? "New Capsule" : "Draft Capsule"
-    }
-
     var body: some View {
         NavigationStack {
             ZStack {
                 EpochMeshBackground()
                     .ignoresSafeArea()
 
-                GeometryReader { proxy in
-                    ScrollViewReader { scrollProxy in
-                        ScrollView {
-                            composerLayout(for: proxy.size.width)
-                        }
-                        .simultaneousGesture(
-                            TapGesture().onEnded {
-                                focusedField = nil
-                            }
-                        )
-                        .onChange(of: pendingJumpAnchor) { _, anchor in
-                            guard let anchor else { return }
-                            focusedField = nil
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
-                                scrollProxy.scrollTo(anchor, anchor: .top)
-                            }
-                            pendingJumpAnchor = nil
-                        }
-                    }
+                ScrollView {
+                    stepContent
+                        .frame(maxWidth: .infinity)
                 }
+                .scrollIndicators(.hidden)
+                .simultaneousGesture(
+                    TapGesture().onEnded {
+                        focusedField = nil
+                    },
+                    including: step == .moment ? .subviews : .all
+                )
+                .id(step)
             }
-            .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -146,16 +134,23 @@ struct CreateCapsuleView: View {
                         handleCancel()
                     }
                 }
+
+                ToolbarItem(placement: .primaryAction) {
+                    Button(isSavingDraft ? "Saving…" : "Save Draft") {
+                        saveDraft()
+                    }
+                    .disabled(!canSaveDraft)
+                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                CreateCapsuleFooter(
-                    sealHint: canSealCapsule ? nil : sealHint,
-                    canSaveDraft: canSaveDraft,
-                    isSavingDraft: isSavingDraft,
+                ComposerFooter(
+                    step: step,
+                    canContinue: step != .words || !draft.trimmedTitle.isEmpty,
                     canSealCapsule: canSealCapsule,
                     isSealingCapsule: isSealingCapsule,
-                    onSaveDraft: saveDraft,
-                    onSealCapsule: saveCapsule
+                    onBack: goToPreviousStep,
+                    onNext: goToNextStep,
+                    onSeal: saveCapsule
                 )
             }
             .overlay {
@@ -164,6 +159,12 @@ struct CreateCapsuleView: View {
                         MediaProcessingOverlay(message: mediaProcessingMessage)
                             .transition(.opacity)
                     }
+                }
+            }
+            .overlay {
+                if let sealCeremonyStart {
+                    SealCeremonyView(draft: draft, startDate: sealCeremonyStart)
+                        .transition(.opacity)
                 }
             }
             .alert(item: $presentedAlert) { alert in
@@ -226,12 +227,28 @@ struct CreateCapsuleView: View {
             }
             .sheet(item: $previewedVideo) { video in
                 NavigationStack {
-                    EpochVideoPlayer(url: video.url, durationLabel: video.durationLabel)
-                        .padding(20)
-                        .navigationTitle("Video Preview")
-                        .navigationBarTitleDisplayMode(.inline)
+                    ZStack {
+                        EpochMeshBackground()
+                            .ignoresSafeArea()
+
+                        ScrollView {
+                            EpochVideoPlayer(url: video.url)
+                                .frame(maxWidth: 640)
+                                .frame(maxWidth: .infinity)
+                                .padding(20)
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                previewedVideo = nil
+                            }
+                        }
+                    }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
             }
             .fileImporter(
                 isPresented: $isImportingVoiceMemo,
@@ -288,123 +305,85 @@ struct CreateCapsuleView: View {
     }
 
     @ViewBuilder
-    private func composerLayout(for width: CGFloat) -> some View {
-        let isWide = width >= 900
-        let horizontalPadding: CGFloat = isWide ? 28 : 20
-        let contentWidth = max(width - (horizontalPadding * 2), 0)
-        let contentMaxWidth = min(contentWidth, isWide ? 1_180 : 640)
-
-        VStack(spacing: 20) {
-            heroSection
-
-            CreateCapsuleSectionRail { anchor in
-                pendingJumpAnchor = anchor
-            }
-
-            if isWide {
-                HStack(alignment: .top, spacing: 24) {
-                    LazyVStack(spacing: 24) {
-                        coverSection.id(CreateCapsuleAnchor.cover)
-                        notesSection.id(CreateCapsuleAnchor.words)
-                        visualsSection.id(CreateCapsuleAnchor.memories)
-                    }
-                    .frame(maxWidth: 640)
-
-                    LazyVStack(spacing: 24) {
-                        audioSection.id(CreateCapsuleAnchor.sound)
-                        detailsSection.id(CreateCapsuleAnchor.details)
-                    }
-                    .frame(maxWidth: 520)
-                }
-            } else {
-                LazyVStack(spacing: 24) {
-                    coverSection.id(CreateCapsuleAnchor.cover)
-                    notesSection.id(CreateCapsuleAnchor.words)
-                    visualsSection.id(CreateCapsuleAnchor.memories)
-                    audioSection.id(CreateCapsuleAnchor.sound)
-                    detailsSection.id(CreateCapsuleAnchor.details)
-                }
-            }
+    private var stepContent: some View {
+        switch step {
+        case .words:
+            ComposerWordsStep(
+                title: $draft.title,
+                description: $draft.capsuleDescription,
+                notes: $draft.notes,
+                focusedField: $focusedField
+            )
+        case .memories:
+            ComposerMemoriesStep(
+                polaroidItems: $polaroidItems,
+                stickerItems: $stickerItems,
+                videoItems: $videoItems,
+                focusedField: $focusedField,
+                coverImage: draft.visionBoard.coverPreviewImage,
+                hasVisionBoard: draft.visionBoard.hasContent,
+                polaroids: draft.polaroids,
+                stickers: draft.stickers,
+                videos: draft.videoMemories,
+                onEditCover: { isPresentingCoverEditor = true },
+                onRemoveCover: {
+                    EpochHaptics.tap()
+                    draft.visionBoard = VisionBoardDraft()
+                },
+                onPreviewVideo: { previewedVideo = $0 },
+                onUpdatePolaroidCaption: updatePolaroidCaption,
+                onRemovePolaroid: removePolaroid,
+                onRemoveSticker: removeSticker,
+                onRemoveVideo: removeVideo
+            )
+        case .voice:
+            ComposerVoiceStep(
+                isRecording: isRecording,
+                recordedAudioURLs: draft.recordedAudioURLs,
+                activeAudioURL: audioPlayback.activeURL,
+                isAudioPlaying: audioPlayback.isPlaying,
+                onImportAudio: { isImportingVoiceMemo = true },
+                onToggleRecording: toggleRecording,
+                onTogglePlayback: { url in
+                    audioPlayback.togglePlayback(for: url)
+                },
+                onDeleteAudio: deleteAudio
+            )
+        case .moment:
+            ComposerMomentStep(
+                unlockDate: $draft.unlockDate,
+                selectedEventSummary: draft.selectedEventSummary,
+                isRequestingLocation: locationManager.isRequestingLocation,
+                locationSummary: draft.burialLocationSummary,
+                locationErrorMessage: locationManager.errorMessage,
+                onPickEvent: { presentedSheet = .eventPicker },
+                onRefreshLocation: refreshBurialLocation
+            )
+        case .seal:
+            ComposerSealStep(
+                draft: draft,
+                sealHint: canSealCapsule ? nil : sealHint
+            )
         }
-        .frame(maxWidth: contentMaxWidth)
-        .padding(.horizontal, horizontalPadding)
-        .padding(.top, 16)
-        .padding(.bottom, 120)
-        .frame(maxWidth: .infinity)
     }
 
-    private var heroSection: some View {
-        CreateCapsuleHeroCard(
-            title: $draft.title,
-            description: $draft.capsuleDescription,
-            unlockDate: $draft.unlockDate,
-            focusedField: $focusedField,
-            isEditingDraft: editingCapsule != nil,
-            locationSummary: draft.burialLocationSummary,
-            isRequestingLocation: locationManager.isRequestingLocation
-        )
+    private func goToNextStep() {
+        guard let next = step.next else { return }
+        if step == .words, draft.trimmedTitle.isEmpty { return }
+        focusedField = nil
+        EpochHaptics.tap()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
+            step = next
+        }
     }
 
-    private var coverSection: some View {
-        CreateCapsuleCoverSection(
-            coverImage: draft.visionBoard.coverPreviewImage,
-            hasVisionBoard: draft.visionBoard.hasContent,
-            onEditCover: { isPresentingCoverEditor = true },
-            onRemoveCover: {
-                EpochHaptics.tap()
-                draft.visionBoard = VisionBoardDraft()
-            }
-        )
-    }
-
-    private var notesSection: some View {
-        CreateCapsuleNotesSection(notes: $draft.notes, focusedField: $focusedField)
-    }
-
-    private var detailsSection: some View {
-        CreateCapsuleDetailsSection(
-            selectedEventSummary: draft.selectedEventSummary,
-            isRequestingLocation: locationManager.isRequestingLocation,
-            locationSummary: draft.burialLocationSummary,
-            locationErrorMessage: locationManager.errorMessage,
-            onPickEvent: { presentedSheet = .eventPicker },
-            onRefreshLocation: refreshBurialLocation
-        )
-    }
-
-    private var audioSection: some View {
-        CreateCapsuleAudioSection(
-            isRecording: isRecording,
-            recordedAudioURLs: draft.recordedAudioURLs,
-            activeAudioURL: audioPlayback.activeURL,
-            isAudioPlaying: audioPlayback.isPlaying,
-            onImportAudio: { isImportingVoiceMemo = true },
-            onToggleRecording: toggleRecording,
-            onTogglePlayback: { url in
-                audioPlayback.togglePlayback(for: url)
-            },
-            onDeleteAudio: deleteAudio
-        )
-    }
-
-    private var visualsSection: some View {
-        CreateCapsuleVisualSection(
-            polaroidItems: $polaroidItems,
-            stickerItems: $stickerItems,
-            videoItems: $videoItems,
-            focusedField: $focusedField,
-            isProcessingPolaroids: isProcessingPolaroids,
-            isProcessingSticker: isProcessingSticker,
-            isProcessingVideos: isProcessingVideos,
-            polaroids: draft.polaroids,
-            stickers: draft.stickers,
-            videos: draft.videoMemories,
-            onPreviewVideo: { previewedVideo = $0 },
-            onUpdatePolaroidCaption: updatePolaroidCaption,
-            onRemovePolaroid: removePolaroid,
-            onRemoveSticker: removeSticker,
-            onRemoveVideo: removeVideo
-        )
+    private func goToPreviousStep() {
+        guard let previous = step.previous else { return }
+        focusedField = nil
+        EpochHaptics.tap()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
+            step = previous
+        }
     }
 
     private var sealHint: String {
@@ -412,7 +391,7 @@ struct CreateCapsuleView: View {
             return "Give the capsule a title first."
         }
         if locationManager.isRequestingLocation {
-            return "Capturing the burial location..."
+            return "Saving this spot…"
         }
         if !draft.hasCapturedBurialLocation {
             return locationManager.errorMessage
@@ -450,8 +429,11 @@ struct CreateCapsuleView: View {
             cleanupDeletedSavedMedia()
             hasPersistedProgress = true
             EpochHaptics.celebrate()
+            withAnimation(.easeIn(duration: 0.35)) {
+                sealCeremonyStart = Date()
+            }
             Task {
-                try? await Task.sleep(for: .milliseconds(1500))
+                try? await Task.sleep(for: .milliseconds(3400))
                 await MainActor.run {
                     dismiss()
                 }
@@ -509,18 +491,18 @@ struct CreateCapsuleView: View {
         draft.polaroids[index].caption = caption
     }
 
-    private func removePolaroid(at index: Int) {
-        guard draft.polaroids.indices.contains(index) else { return }
+    private func removePolaroid(id: UUID) {
+        guard let index = draft.polaroids.firstIndex(where: { $0.id == id }) else { return }
         draft.polaroids.remove(at: index)
     }
 
-    private func removeSticker(at index: Int) {
-        guard draft.stickers.indices.contains(index) else { return }
+    private func removeSticker(id: UUID) {
+        guard let index = draft.stickers.firstIndex(where: { $0.id == id }) else { return }
         draft.stickers.remove(at: index)
     }
 
-    private func removeVideo(at index: Int) {
-        guard draft.videoMemories.indices.contains(index) else { return }
+    private func removeVideo(id: UUID) {
+        guard let index = draft.videoMemories.firstIndex(where: { $0.id == id }) else { return }
 
         let video = draft.videoMemories.remove(at: index)
         if videoItems.indices.contains(index) {
@@ -825,76 +807,29 @@ struct CreateCapsuleView: View {
     }
 }
 
-private struct CreateCapsuleFooter: View {
-    let sealHint: String?
-    let canSaveDraft: Bool
-    let isSavingDraft: Bool
-    let canSealCapsule: Bool
-    let isSealingCapsule: Bool
-    let onSaveDraft: () -> Void
-    let onSealCapsule: () -> Void
 
-    var body: some View {
-        VStack(spacing: 10) {
-            if let sealHint {
-                Label(sealHint, systemImage: "info.circle")
-                    .font(.epochFootnote.weight(.medium))
-                    .foregroundStyle(EpochPalette.cocoa)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(EpochPalette.cream.opacity(0.7), in: .capsule)
-            }
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    Button(
-                        isSavingDraft ? "Saving Draft..." : "Save Draft",
-                        systemImage: "tray.and.arrow.down",
-                        action: onSaveDraft
-                    )
-                    .buttonStyle(EpochSecondaryButtonStyle())
-                    .disabled(!canSaveDraft)
-
-                    Button(
-                        isSealingCapsule ? "Sealing..." : "Seal Capsule",
-                        systemImage: "lock.fill",
-                        action: onSealCapsule
-                    )
-                    .buttonStyle(EpochPrimaryButtonStyle())
-                    .disabled(!canSealCapsule || isSealingCapsule)
-                }
-
-                VStack(spacing: 10) {
-                    Button(
-                        isSavingDraft ? "Saving Draft..." : "Save Draft",
-                        systemImage: "tray.and.arrow.down",
-                        action: onSaveDraft
-                    )
-                    .buttonStyle(EpochSecondaryButtonStyle())
-                    .disabled(!canSaveDraft)
-
-                    Button(
-                        isSealingCapsule ? "Sealing..." : "Seal Capsule",
-                        systemImage: "lock.fill",
-                        action: onSealCapsule
-                    )
-                    .buttonStyle(EpochPrimaryButtonStyle())
-                    .disabled(!canSealCapsule || isSealingCapsule)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 18)
-        .background(
-            Color.white.opacity(0.94)
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(EpochPalette.peach.opacity(0.22))
-                        .frame(height: 1)
-                }
-                .ignoresSafeArea(edges: .bottom)
+#Preview("Composer") {
+    CreateCapsuleView()
+        .modelContainer(
+            try! ModelContainer(
+                for: TimeCapsule.self,
+                configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            )
         )
-    }
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Seal ceremony") {
+    SealCeremonyView(
+        draft: {
+            var draft = CreateCapsuleDraft()
+            draft.title = "Summer of 2025"
+            draft.capsuleDescription = "A jar of golden afternoons."
+            draft.unlockDate = Calendar.autoupdatingCurrent.date(
+                byAdding: .year, value: 1, to: .now)!
+            return draft
+        }(),
+        startDate: Date().addingTimeInterval(-1.1)
+    )
+    .preferredColorScheme(.dark)
 }
