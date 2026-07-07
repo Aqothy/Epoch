@@ -282,11 +282,8 @@ private struct CapsuleMapPin: View {
                 }
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
 
-            Image(systemName: "mappin.circle.fill")
-                .font(.system(size: 34))
-                .foregroundStyle(.white, isSelected ? EpochPalette.rose : EpochPalette.coral)
+            EpochMapPin(isSelected: isSelected)
                 .scaleEffect(isSelected ? 1.12 : 1)
-                .shadow(color: EpochPalette.rose.opacity(0.4), radius: 6, y: 3)
                 .overlay(alignment: .topTrailing) {
                     if count > 1 {
                         Text("\(count)")

@@ -12,6 +12,7 @@ struct CreateCapsuleDraft {
     var linkedLocationName: String?
     var latitude: Double?
     var longitude: Double?
+    var isCustomLocation = false
     var recordedAudioURLs: [URL] = []
     var polaroids: [ProcessedVisualAsset] = []
     var stickers: [ProcessedVisualAsset] = []
@@ -35,6 +36,7 @@ struct CreateCapsuleDraft {
         linkedLocationName = capsule.linkedLocationName
         latitude = capsule.latitude
         longitude = capsule.longitude
+        isCustomLocation = capsule.isCustomLocation
         recordedAudioURLs = capsule.resolvedAudioURLs
         polaroids = capsule.polaroidData.enumerated().compactMap { index, data in
             ProcessedVisualAsset(
@@ -76,6 +78,7 @@ struct CreateCapsuleDraft {
             || !textNotes.isEmpty
             || selectedEventTitle != nil
             || selectedEventSummary != nil
+            || (isCustomLocation && hasCapturedBurialLocation)
             || !recordedAudioURLs.isEmpty
             || !polaroids.isEmpty
             || !stickers.isEmpty
@@ -113,11 +116,19 @@ struct CreateCapsuleDraft {
     mutating func applyBurialLocation(_ location: CapsuleBurialLocation?) {
         linkedLocationName = location?.displayName
         coordinate = location?.coordinate
+        isCustomLocation = false
+    }
+
+    mutating func applyCustomBurialLocation(_ location: CapsuleBurialLocation) {
+        linkedLocationName = location.displayName
+        coordinate = location.coordinate
+        isCustomLocation = true
     }
 
     mutating func clearBurialLocation() {
         linkedLocationName = nil
         coordinate = nil
+        isCustomLocation = false
     }
 
     var capsule: TimeCapsule {
@@ -137,6 +148,7 @@ struct CreateCapsuleDraft {
             linkedLocationName: linkedLocationName,
             latitude: latitude,
             longitude: longitude,
+            isCustomLocation: isCustomLocation,
             polaroidData: polaroids.map(\.data),
             polaroidCaptions: polaroids.map {
                 $0.caption.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -162,6 +174,7 @@ struct CreateCapsuleDraft {
         capsule.linkedLocationName = linkedLocationName
         capsule.latitude = latitude
         capsule.longitude = longitude
+        capsule.isCustomLocation = isCustomLocation
         capsule.polaroidData = polaroids.map(\.data)
         capsule.polaroidCaptions = polaroids.map {
             $0.caption.trimmingCharacters(in: .whitespacesAndNewlines)

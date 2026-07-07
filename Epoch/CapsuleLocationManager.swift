@@ -44,11 +44,11 @@ class CapsuleLocationManager: NSObject {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         case .denied, .restricted:
-            isRequestingLocation = false
             errorMessage = "Allow location access to place this capsule here."
-        @unknown default:
             isRequestingLocation = false
+        @unknown default:
             errorMessage = "This device reported an unknown location permission state."
+            isRequestingLocation = false
         }
     }
 
@@ -70,13 +70,13 @@ extension CapsuleLocationManager: CLLocationManagerDelegate {
             case .authorizedAlways, .authorizedWhenInUse:
                 self.manager.requestLocation()
             case .denied, .restricted:
-                isRequestingLocation = false
                 errorMessage = "Allow location access to place this capsule here."
+                isRequestingLocation = false
             case .notDetermined:
                 break
             @unknown default:
-                isRequestingLocation = false
                 errorMessage = "This device reported an unknown location permission state."
+                isRequestingLocation = false
             }
         }
     }
@@ -86,8 +86,8 @@ extension CapsuleLocationManager: CLLocationManagerDelegate {
     ) {
         guard let location = locations.last else {
             Task { @MainActor [weak self] in
-                self?.isRequestingLocation = false
                 self?.errorMessage = "Unable to capture your current location."
+                self?.isRequestingLocation = false
             }
             return
         }
@@ -104,8 +104,8 @@ extension CapsuleLocationManager: CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor [weak self] in
-            self?.isRequestingLocation = false
             self?.errorMessage = "Unable to capture your current location."
+            self?.isRequestingLocation = false
         }
     }
 }

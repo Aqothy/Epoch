@@ -620,9 +620,11 @@ struct ComposerMomentStep: View {
 
     let selectedEventSummary: String?
     let isRequestingLocation: Bool
+    let isCustomLocation: Bool
     let locationSummary: String?
     let locationErrorMessage: String?
     let onPickEvent: () -> Void
+    let onChooseLocation: () -> Void
     let onRefreshLocation: () -> Void
 
     private static let presets: [(label: String, months: Int)] = [
@@ -707,8 +709,10 @@ struct ComposerMomentStep: View {
 
                     ComposerLocationRow(
                         isRequestingLocation: isRequestingLocation,
+                        isCustomLocation: isCustomLocation,
                         locationSummary: locationSummary,
                         locationErrorMessage: locationErrorMessage,
+                        onChooseLocation: onChooseLocation,
                         onRefreshLocation: onRefreshLocation
                     )
                 }
@@ -808,8 +812,10 @@ private struct ComposerDetailRow: View {
 
 private struct ComposerLocationRow: View {
     let isRequestingLocation: Bool
+    let isCustomLocation: Bool
     let locationSummary: String?
     let locationErrorMessage: String?
+    let onChooseLocation: () -> Void
     let onRefreshLocation: () -> Void
 
     private var title: String {
@@ -819,31 +825,49 @@ private struct ComposerLocationRow: View {
     }
 
     private var subtitle: String {
-        if locationSummary != nil { return "Your capsule will remember this spot." }
-        if locationErrorMessage != nil { return "Allow location access, then try again." }
+        if locationSummary != nil {
+            return isCustomLocation
+                ? "Chosen on the map — tap to move it."
+                : "Where you're standing — tap to pick a spot on the map."
+        }
+        if locationErrorMessage != nil {
+            return "Allow location access, or tap to pick a spot on the map."
+        }
         return "The capsule is tied to the spot where you're standing."
     }
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "mappin.and.ellipse")
-                .font(.body)
-                .foregroundStyle(EpochPalette.rose)
-                .frame(width: 26)
+            Button {
+                EpochHaptics.tap()
+                onChooseLocation()
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.body)
+                        .foregroundStyle(EpochPalette.rose)
+                        .frame(width: 26)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.epochSubheadline)
-                    .foregroundStyle(EpochPalette.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.epochSubheadline)
+                            .foregroundStyle(EpochPalette.ink)
+                            .multilineTextAlignment(.leading)
 
-                Text(subtitle)
-                    .font(.epochFootnote)
-                    .foregroundStyle(EpochPalette.cocoa)
+                        Text(subtitle)
+                            .font(.epochFootnote)
+                            .foregroundStyle(EpochPalette.cocoa)
+                            .multilineTextAlignment(.leading)
+                    }
+
+                    Spacer(minLength: 8)
+                }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Choose a spot on the map")
 
-            Spacer(minLength: 8)
-
-            Button("Refresh location", systemImage: "arrow.clockwise") {
+            Button("Use current location", systemImage: "arrow.clockwise") {
                 EpochHaptics.tap()
                 onRefreshLocation()
             }
@@ -1103,9 +1127,11 @@ struct SealCeremonyView: View {
                 unlockDate: $unlockDate,
                 selectedEventSummary: nil,
                 isRequestingLocation: false,
+                isCustomLocation: false,
                 locationSummary: "41.0262°, -73.6210°",
                 locationErrorMessage: nil,
                 onPickEvent: {},
+                onChooseLocation: {},
                 onRefreshLocation: {}
             )
         }

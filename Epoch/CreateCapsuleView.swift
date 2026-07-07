@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 struct CreateCapsuleView: View {
     private enum CreateCapsuleSheet: String, Identifiable {
         case eventPicker
+        case locationPicker
 
         var id: String { rawValue }
     }
@@ -48,6 +49,7 @@ struct CreateCapsuleView: View {
     @State private var stickerSelectionToken = UUID()
     @State private var videoSelectionToken = UUID()
     @State private var hasRequestedInitialLocation = false
+    @State private var shouldApplyNextCurrentLocation = false
     @State private var isSealingCapsule = false
     @State private var isSavingDraft = false
     @State private var hasPersistedProgress = false
@@ -92,7 +94,8 @@ struct CreateCapsuleView: View {
             && !isProcessingMedia
             && !isRecording
             && !isSavingDraft
-            && !locationManager.isRequestingLocation
+            && (!locationManager.isRequestingLocation
+                || (draft.isCustomLocation && !shouldApplyNextCurrentLocation))
             && draft.hasCapturedBurialLocation
     }
 
@@ -218,6 +221,11 @@ struct CreateCapsuleView: View {
                 switch destination {
                 case .eventPicker:
                     EventPickerSheet(onSelect: applyEventSelection)
+                case .locationPicker:
+                    CapsuleLocationPickerSheet(initialCoordinate: draft.coordinate) { location in
+                        shouldApplyNextCurrentLocation = false
+                        draft.applyCustomBurialLocation(location)
+                    }
                 }
             }
             .fullScreenCover(isPresented: $isPresentingCoverEditor) {
@@ -291,7 +299,25 @@ struct CreateCapsuleView: View {
                 }
             }
             .onChange(of: locationManager.capturedLocation) { _, capturedLocation in
+                guard let capturedLocation else { return }
+                guard !draft.isCustomLocation || shouldApplyNextCurrentLocation else { return }
+                shouldApplyNextCurrentLocation = false
                 draft.applyBurialLocation(capturedLocation)
+            }
+            .onChange(of: locationManager.errorMessage) { _, errorMessage in
+                if errorMessage != nil {
+                    shouldApplyNextCurrentLocation = false
+                }
+            }
+            .onChange(of: locationManager.isRequestingLocation) { _, isRequestingLocation in
+                guard !isRequestingLocation, shouldApplyNextCurrentLocation else { return }
+
+                if let capturedLocation = locationManager.capturedLocation,
+                    locationManager.errorMessage == nil
+                {
+                    shouldApplyNextCurrentLocation = false
+                    draft.applyBurialLocation(capturedLocation)
+                }
             }
             .onDisappear {
                 audioPlayback.stopPlayback()
@@ -354,9 +380,11 @@ struct CreateCapsuleView: View {
                 unlockDate: $draft.unlockDate,
                 selectedEventSummary: draft.selectedEventSummary,
                 isRequestingLocation: locationManager.isRequestingLocation,
+                isCustomLocation: draft.isCustomLocation,
                 locationSummary: draft.burialLocationSummary,
                 locationErrorMessage: locationManager.errorMessage,
                 onPickEvent: { presentedSheet = .eventPicker },
+                onChooseLocation: { presentedSheet = .locationPicker },
                 onRefreshLocation: refreshBurialLocation
             )
         case .seal:
@@ -390,7 +418,9 @@ struct CreateCapsuleView: View {
         if draft.trimmedTitle.isEmpty {
             return "Give the capsule a title first."
         }
-        if locationManager.isRequestingLocation {
+        if locationManager.isRequestingLocation,
+            !draft.isCustomLocation || shouldApplyNextCurrentLocation
+        {
             return "Saving this spot…"
         }
         if !draft.hasCapturedBurialLocation {
@@ -483,6 +513,7 @@ struct CreateCapsuleView: View {
     }
 
     private func refreshBurialLocation() {
+        shouldApplyNextCurrentLocation = true
         locationManager.requestCurrentLocation()
     }
 

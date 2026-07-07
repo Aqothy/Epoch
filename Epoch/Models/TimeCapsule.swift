@@ -31,6 +31,7 @@ class TimeCapsule {
     var linkedLocationName: String?
     var latitude: Double?
     var longitude: Double?
+    var isCustomLocation: Bool = false
 
     var polaroidData: [Data]
     var polaroidCaptions: [String]
@@ -118,6 +119,7 @@ class TimeCapsule {
         linkedLocationName: String? = nil,
         latitude: Double? = nil,
         longitude: Double? = nil,
+        isCustomLocation: Bool = false,
         polaroidData: [Data] = [],
         polaroidCaptions: [String] = [],
         stickerData: [Data] = [],
@@ -140,6 +142,7 @@ class TimeCapsule {
         self.linkedLocationName = linkedLocationName
         self.latitude = latitude
         self.longitude = longitude
+        self.isCustomLocation = isCustomLocation
         self.polaroidData = polaroidData
         self.polaroidCaptions = polaroidCaptions
         self.stickerData = stickerData
