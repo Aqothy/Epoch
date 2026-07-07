@@ -38,6 +38,7 @@ enum VisualAssetLoader {
 enum VisualPickerLabelStyle: Equatable {
     case row
     case chip
+    case tile
 }
 
 struct PickedVideoFile: Transferable {
@@ -171,6 +172,7 @@ struct EpochVideoPlayer: View {
         Group {
             if let player {
                 VideoPlayer(player: player)
+                    .clipShape(.rect(cornerRadius: 12))
             } else {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(Color.clear)
@@ -183,22 +185,21 @@ struct EpochVideoPlayer: View {
                             .font(.system(size: 28, weight: .bold))
                             .foregroundStyle(.white.opacity(0.92))
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if let durationLabel {
+                            Text(durationLabel)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Color.black.opacity(0.55))
+                                .clipShape(.capsule)
+                                .padding(12)
+                        }
+                    }
             }
         }
         .aspectRatio(16 / 10, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 22))
-        .overlay(alignment: .topTrailing) {
-            if let durationLabel {
-                Text(durationLabel)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.black.opacity(0.68))
-                    .clipShape(.capsule)
-                    .padding(12)
-            }
-        }
         .task(id: url) {
             guard loadedURL != url else { return }
             player?.pause()
@@ -230,6 +231,25 @@ struct VisualPickerLabel: View {
                 .foregroundStyle(EpochPalette.ink)
                 .background(EpochPalette.cream.opacity(0.92))
                 .clipShape(.rect(cornerRadius: 14))
+        case .tile:
+            VStack(spacing: 7) {
+                Image(systemName: systemImage)
+                    .font(.title3)
+                    .foregroundStyle(EpochPalette.rose)
+                    .frame(height: 24)
+
+                Text(title)
+                    .font(.epochFootnote)
+                    .foregroundStyle(EpochPalette.ink)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(.white.opacity(0.85), in: .rect(cornerRadius: EpochMetrics.tile))
+            .overlay {
+                RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous)
+                    .strokeBorder(EpochPalette.peach.opacity(0.5), lineWidth: 1)
+            }
         }
     }
 }
@@ -277,10 +297,10 @@ struct VisualAssetMultiPickerButton: View {
 
     var body: some View {
         Group {
-            if labelStyle == .chip {
-                picker.buttonStyle(.plain)
-            } else {
+            if labelStyle == .row {
                 picker.buttonStyle(EpochSecondaryButtonStyle())
+            } else {
+                picker.buttonStyle(.plain)
             }
         }
     }

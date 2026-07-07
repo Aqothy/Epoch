@@ -2,47 +2,46 @@ import SwiftUI
 import UIKit
 
 enum EpochPalette {
-    static let cream = Color(red: 1, green: 247.0 / 255.0, blue: 205.0 / 255.0)
-    static let peach = Color(red: 253.0 / 255.0, green: 195.0 / 255.0, blue: 161.0 / 255.0)
-    static let coral = Color(red: 251.0 / 255.0, green: 155.0 / 255.0, blue: 143.0 / 255.0)
-    static let rose = Color(red: 245.0 / 255.0, green: 119.0 / 255.0, blue: 153.0 / 255.0)
-    static let ink = Color(red: 0.33, green: 0.24, blue: 0.25)
-    static let cocoa = Color(red: 0.49, green: 0.35, blue: 0.29)
+    static let surface = Color.white
+    static let cream = Color(red: 0.984, green: 0.945, blue: 0.851)
+    static let peach = Color(red: 0.949, green: 0.788, blue: 0.635)
+    static let coral = Color(red: 0.957, green: 0.608, blue: 0.482)
+    static let rose = Color(red: 0.925, green: 0.443, blue: 0.549)
+    static let ink = Color(red: 0.271, green: 0.216, blue: 0.184)
+    static let cocoa = Color(red: 0.553, green: 0.471, blue: 0.412)
+    static let gold = Color(red: 0.871, green: 0.62, blue: 0.24)
 }
 
 /// Centralised radii so every surface shares the same rounding language.
 enum EpochMetrics {
-    static let card: CGFloat = 28
-    static let tile: CGFloat = 22
-    static let control: CGFloat = 18
-    static let inset: CGFloat = 20
+    static let card: CGFloat = 24
+    static let tile: CGFloat = 18
+    static let control: CGFloat = 16
+    static let inset: CGFloat = 22
 }
 
-/// A two-voice type system: an editorial serif for marquee moments (titles,
-/// heroes, section headings) paired with SF Rounded for body and controls.
-/// Everything is built on text styles so Dynamic Type still scales it.
 extension Font {
     static func epochDisplay(_ style: Font.TextStyle = .largeTitle) -> Font {
-        .system(style, design: .serif).weight(.bold)
+        .system(style, design: .serif).weight(.medium)
     }
 
-    static var epochTitle: Font { .system(.title, design: .serif).weight(.bold) }
-    static var epochSectionTitle: Font { .system(.title3, design: .serif).weight(.bold) }
-    static var epochHeadline: Font { .system(.headline, design: .rounded) }
-    static var epochBody: Font { .system(.body, design: .rounded) }
-    static var epochCallout: Font { .system(.callout, design: .rounded) }
-    static var epochSubheadline: Font { .system(.subheadline, design: .rounded) }
-    static var epochFootnote: Font { .system(.footnote, design: .rounded) }
-    static var epochCaption: Font { .system(.caption, design: .rounded).weight(.semibold) }
-    static var epochEyebrow: Font { .system(.caption, design: .rounded).weight(.bold) }
+    static var epochTitle: Font { .system(.title2, design: .serif).weight(.medium) }
+    static var epochSectionTitle: Font { .system(.title3, design: .serif).weight(.medium) }
+    static var epochHeadline: Font { .system(.headline) }
+    static var epochBody: Font { .system(.body) }
+    static var epochCallout: Font { .system(.callout) }
+    static var epochSubheadline: Font { .system(.subheadline) }
+    static var epochFootnote: Font { .system(.footnote) }
+    static var epochCaption: Font { .system(.caption).weight(.medium) }
+    static var epochEyebrow: Font { .system(.caption2).weight(.semibold) }
+    static var epochWhisper: Font { .system(.callout, design: .serif).italic() }
 }
 
-/// Small all-caps kicker that sits above section titles.
 struct EpochEyebrow: View {
     let text: String
-    var tint: Color = EpochPalette.rose
+    var tint: Color = EpochPalette.cocoa
 
-    init(_ text: String, tint: Color = EpochPalette.rose) {
+    init(_ text: String, tint: Color = EpochPalette.cocoa) {
         self.text = text
         self.tint = tint
     }
@@ -50,7 +49,7 @@ struct EpochEyebrow: View {
     var body: some View {
         Text(text.uppercased())
             .font(.epochEyebrow)
-            .tracking(2)
+            .tracking(2.4)
             .foregroundStyle(tint)
     }
 }
@@ -72,36 +71,10 @@ enum EpochHaptics {
     }
 }
 
-/// Atmospheric sunset light. A soft mesh gives the whole app depth instead of a
-/// flat wash, while staying pale enough that white cards read cleanly on top.
 struct EpochMeshBackground: View {
     var body: some View {
-        ZStack {
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: [
-                    [0, 0], [0.5, 0], [1, 0],
-                    [0, 0.5], [0.5, 0.5], [1, 0.5],
-                    [0, 1], [0.5, 1], [1, 1],
-                ],
-                colors: [
-                    .white, EpochPalette.cream.opacity(0.7), EpochPalette.peach.opacity(0.5),
-                    EpochPalette.cream.opacity(0.55), .white, EpochPalette.peach.opacity(0.3),
-                    EpochPalette.peach.opacity(0.28), EpochPalette.coral.opacity(0.20),
-                    EpochPalette.rose.opacity(0.26),
-                ]
-            )
-
-            // A diffuse warm bloom anchored bottom-trailing for a sunlit corner.
-            RadialGradient(
-                colors: [EpochPalette.rose.opacity(0.14), .clear],
-                center: .init(x: 0.92, y: 1.05),
-                startRadius: 0,
-                endRadius: 540
-            )
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        DaybreakAtmosphere()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -122,7 +95,6 @@ struct EpochCoralMeshFill: View {
             ]
         )
         .overlay(alignment: .topLeading) {
-            // Soft sheen so coral surfaces feel lit from above.
             RadialGradient(
                 colors: [.white.opacity(0.35), .clear],
                 center: .topLeading,
@@ -133,23 +105,28 @@ struct EpochCoralMeshFill: View {
     }
 }
 
-enum EpochCoralGradient {
-    static let uiColors: [UIColor] = [
-        UIColor(red: 253.0 / 255.0, green: 195.0 / 255.0, blue: 161.0 / 255.0, alpha: 1),
-        UIColor(red: 251.0 / 255.0, green: 155.0 / 255.0, blue: 143.0 / 255.0, alpha: 0.9),
-        UIColor(red: 245.0 / 255.0, green: 119.0 / 255.0, blue: 153.0 / 255.0, alpha: 0.8),
+struct EpochPaperCanvasFill: View {
+    static let cgColors: [CGColor] = [
+        UIColor.white.cgColor,
+        UIColor(EpochPalette.cream).cgColor,
     ]
 
-    static let locations: [CGFloat] = [0, 0.5, 1]
+    var body: some View {
+        LinearGradient(
+            colors: [.white, EpochPalette.cream],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
 }
 
 struct EpochPaperMeshFill: View {
     var body: some View {
         LinearGradient(
             stops: [
-                .init(color: Color.white, location: 0),
-                .init(color: EpochPalette.cream, location: 0.5),
-                .init(color: EpochPalette.peach.opacity(0.18), location: 1),
+                .init(color: .white, location: 0),
+                .init(color: EpochPalette.cream, location: 0.55),
+                .init(color: EpochPalette.peach.opacity(0.25), location: 1),
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -167,8 +144,6 @@ struct EpochShadeMeshFill: View {
     }
 }
 
-/// The shared paper-card surface: a faint top-lit gradient, a hairline warm
-/// border, and a layered soft shadow so cards feel tactile and lift off the page.
 struct EpochCardSurface: View {
     var cornerRadius: CGFloat = EpochMetrics.card
 
@@ -176,18 +151,12 @@ struct EpochCardSurface: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
         shape
-            .fill(
-                LinearGradient(
-                    colors: [.white, EpochPalette.cream.opacity(0.45)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
+            .fill(EpochPalette.surface)
             .overlay {
-                shape.strokeBorder(EpochPalette.peach.opacity(0.22), lineWidth: 1)
+                shape.strokeBorder(EpochPalette.peach.opacity(0.35), lineWidth: 1)
             }
             .compositingGroup()
-            .shadow(color: EpochPalette.cocoa.opacity(0.08), radius: 14, y: 8)
+            .shadow(color: EpochPalette.cocoa.opacity(0.1), radius: 14, y: 8)
             .shadow(color: .black.opacity(0.03), radius: 2, y: 1)
     }
 }
@@ -215,8 +184,6 @@ struct EpochCard<Content: View>: View {
     }
 }
 
-/// The hand-drawn keepsake-capsule illustration, used in place of a generic capsule
-/// glyph across heroes, empty states, and cover placeholders.
 struct EpochCapsuleArtwork: View {
     var body: some View {
         Image("Capsule")
@@ -269,7 +236,6 @@ struct EpochPill: View {
     }
 }
 
-/// A status chip with palette-matched tones for each capsule state.
 struct EpochStatusTag: View {
     enum Kind {
         case sealed, ready, opened, draft
@@ -322,35 +288,32 @@ struct EpochPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: EpochMetrics.control + 4, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: EpochMetrics.control + 2, style: .continuous)
 
         configuration.label
-            .font(.epochHeadline.weight(.bold))
-            .foregroundStyle(isEnabled ? .white : EpochPalette.cocoa.opacity(0.85))
+            .font(.epochHeadline)
+            .foregroundStyle(isEnabled ? .white : EpochPalette.cocoa)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background {
-                ZStack {
-                    if isEnabled {
-                        EpochCoralMeshFill()
-                    } else {
-                        EpochPaperMeshFill()
-                    }
-                    // Top gloss for a soft tactile button.
-                    LinearGradient(
-                        colors: [.white.opacity(isEnabled ? 0.28 : 0), .clear],
-                        startPoint: .top,
-                        endPoint: .center
+                if isEnabled {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [EpochPalette.coral, EpochPalette.rose],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
                     )
+                } else {
+                    shape.fill(EpochPalette.cream)
                 }
-                .clipShape(shape)
             }
             .overlay {
-                shape.strokeBorder(.white.opacity(isEnabled ? 0.22 : 0.55), lineWidth: 1)
+                shape.strokeBorder(.white.opacity(isEnabled ? 0.3 : 0), lineWidth: 1)
             }
-            .shadow(color: isEnabled ? EpochPalette.rose.opacity(0.34) : .clear, radius: 18, y: 12)
+            .shadow(color: isEnabled ? EpochPalette.rose.opacity(0.32) : .clear, radius: 14, y: 8)
             .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.76), value: configuration.isPressed)
+            .animation(.spring(response: 0.22, dampingFraction: 0.8), value: configuration.isPressed)
     }
 }
 
@@ -359,16 +322,16 @@ struct EpochSecondaryButtonStyle: ButtonStyle {
         let shape = RoundedRectangle(cornerRadius: EpochMetrics.control, style: .continuous)
 
         configuration.label
-            .font(.epochSubheadline.weight(.semibold))
+            .font(.epochSubheadline)
             .foregroundStyle(EpochPalette.ink)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.white.opacity(configuration.isPressed ? 0.95 : 0.74), in: shape)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 13)
+            .background(.white.opacity(configuration.isPressed ? 1 : 0.8), in: shape)
             .overlay {
-                shape.strokeBorder(EpochPalette.peach.opacity(0.45), lineWidth: 1)
+                shape.strokeBorder(EpochPalette.peach.opacity(0.5), lineWidth: 1)
             }
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.78), value: configuration.isPressed)
+            .animation(.spring(response: 0.22, dampingFraction: 0.8), value: configuration.isPressed)
     }
 }
 
@@ -384,11 +347,11 @@ struct StickyNoteCard<Content: View>: View {
     var body: some View {
         content
             .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(tint)
                     .overlay(alignment: .top) {
-                        // A faint "tape" highlight along the top edge.
                         LinearGradient(
                             colors: [.white.opacity(0.5), .clear],
                             startPoint: .top,
@@ -417,7 +380,7 @@ struct PolaroidFrame: View {
                 .resizable()
                 .scaledToFill()
                 .frame(width: isFocused ? 312 : 196, height: isFocused ? 312 : 196)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .clipped()
 
             VStack(alignment: .center) {
@@ -425,7 +388,7 @@ struct PolaroidFrame: View {
                     !trimmed.isEmpty
                 {
                     Text(trimmed)
-                        .font(.system(isFocused ? .body : .footnote, design: .serif))
+                        .font(.system(isFocused ? .body : .footnote, design: .serif).italic())
                         .foregroundStyle(EpochPalette.ink)
                         .lineLimit(isFocused ? 4 : 2)
                         .multilineTextAlignment(.center)
@@ -434,15 +397,20 @@ struct PolaroidFrame: View {
             }
             .frame(height: isFocused ? 80 : 40, alignment: .top)
         }
-        .padding(.top, 12)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 12)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .shadow(
-            color: Color.black.opacity(isFocused ? 0.18 : 0.10), radius: isFocused ? 18 : 9,
-            y: isFocused ? 12 : 6
-        )
+        .polaroidChrome(focused: isFocused)
+    }
+}
+
+extension View {
+    func polaroidChrome(focused: Bool = false) -> some View {
+        padding(12)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .shadow(
+                color: .black.opacity(focused ? 0.18 : 0.1),
+                radius: focused ? 18 : 9,
+                y: focused ? 12 : 6
+            )
     }
 }
 
@@ -454,21 +422,21 @@ struct MediaProcessingOverlay: View {
             Color.black.opacity(0.18)
                 .ignoresSafeArea()
 
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 ProgressView()
                     .controlSize(.large)
                     .tint(EpochPalette.rose)
 
-                Text("Processing your memories")
+                Text("Gathering your memories")
                     .font(.epochSectionTitle)
                     .foregroundStyle(EpochPalette.ink)
 
                 Text(message)
-                    .font(.epochBody)
+                    .font(.epochFootnote)
                     .foregroundStyle(EpochPalette.cocoa)
             }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 30)
+            .padding(.horizontal, 30)
+            .padding(.vertical, 32)
             .background(EpochCardSurface())
             .padding(28)
         }
@@ -483,7 +451,7 @@ extension View {
         onForceOpen: @escaping (TimeCapsule) -> Void
     ) -> some View {
         alert(
-            "Capsule not ready",
+            "Not just yet",
             isPresented: Binding(
                 get: { capsule.wrappedValue != nil },
                 set: { if !$0 { capsule.wrappedValue = nil } }
@@ -493,10 +461,10 @@ extension View {
             Button("Open Anyway", role: .destructive) {
                 onForceOpen(lockedCapsule)
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Keep Waiting", role: .cancel) {}
         } message: { lockedCapsule in
             Text(
-                "\"\(lockedCapsule.displayTitle)\" stays locked until \(lockedCapsule.unlockDate.formatted(date: .complete, time: .omitted)). Open it now?"
+                "\"\(lockedCapsule.displayTitle)\" is still developing — it comes back \(lockedCapsule.unlockDate.formatted(date: .long, time: .omitted)). The wait is half the magic."
             )
         }
     }
