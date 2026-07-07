@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// The full 2D reading experience for an opened capsule: the hero card
-/// (cover art, title, description, metadata) above the memory browser grid.
 /// Shared by the capsule detail screen and the AR experience's pages mode so
 /// the two read identically.
 struct CapsuleRevealContent: View {
@@ -26,20 +24,20 @@ struct CapsuleRevealContent: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 36) {
             CapsuleRevealHero(
                 capsule: capsule,
                 coverImage: coverImage,
                 onReplayInAR: onReplayInAR
             )
-            .frame(maxWidth: 560)
+            .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
 
             CapsuleMemoryBrowser(capsule: capsule, audioPlayback: audioPlayback)
         }
         .frame(maxWidth: 1200)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 20)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 24)
         .frame(maxWidth: .infinity)
     }
 }
@@ -49,113 +47,98 @@ private struct CapsuleRevealHero: View {
     let coverImage: UIImage?
     let onReplayInAR: (() -> Void)?
 
-    @ViewBuilder
-    private var coverArt: some View {
-        if let coverImage {
-            Image(uiImage: coverImage)
-                .resizable()
-                .scaledToFill()
-        } else {
-            EpochCoralMeshFill()
-                .overlay {
-                    EpochCapsuleArtwork()
-                        .frame(width: 184, height: 184)
-                        .shadow(color: .black.opacity(0.14), radius: 14, y: 8)
-                }
+    private var journeyLine: String {
+        let sealed = capsule.creationDate.formatted(.dateTime.month(.wide).year())
+        let waitDays = max(
+            Calendar.autoupdatingCurrent.dateComponents(
+                [.day], from: capsule.creationDate, to: capsule.unlockDate
+            ).day ?? 0, 0)
+
+        if waitDays > 0 {
+            return "Sealed \(sealed) · waited \(waitDays) days for you"
         }
+        return "Sealed \(sealed)"
     }
 
     var body: some View {
-        EpochCard(padding: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                coverArt
-                    .frame(maxWidth: .infinity)
-                    .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
-                    .clipShape(
-                        UnevenRoundedRectangle(
-                            topLeadingRadius: EpochMetrics.card, bottomLeadingRadius: 0,
-                            bottomTrailingRadius: 0, topTrailingRadius: EpochMetrics.card,
-                            style: .continuous
-                        )
-                    )
-                    .overlay(alignment: .topLeading) {
-                        EpochStatusTag(kind: .opened, onLight: false)
-                            .padding(16)
-                    }
+        EpochCard {
+            VStack(alignment: .leading, spacing: 20) {
+                if let coverImage {
+                    CapsuleRevealCover(coverImage: coverImage)
+                }
 
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    EpochEyebrow(journeyLine, tint: EpochPalette.rose)
+
                     Text(capsule.displayTitle)
-                        .font(.epochTitle)
+                        .font(.epochDisplay(.title))
                         .foregroundStyle(EpochPalette.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
                     if !capsule.capsuleDescription.isEmpty {
                         Text(capsule.capsuleDescription)
-                            .font(.epochBody)
+                            .font(.epochWhisper)
                             .foregroundStyle(EpochPalette.cocoa)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                }
 
-                    Rectangle()
-                        .fill(EpochPalette.peach.opacity(0.3))
-                        .frame(height: 1)
+                Rectangle()
+                    .fill(EpochPalette.peach.opacity(0.4))
+                    .frame(height: 1)
 
-                    CapsuleMetaGrid(capsule: capsule)
-
-                    if let onReplayInAR {
-                        Button("Replay in AR", systemImage: "arkit", action: onReplayInAR)
-                            .buttonStyle(EpochPrimaryButtonStyle())
+                VStack(alignment: .leading, spacing: 10) {
+                    CapsuleMetaRow(
+                        label: "Sealed",
+                        value: capsule.creationDate.formatted(date: .long, time: .omitted)
+                    )
+                    CapsuleMetaRow(
+                        label: "Returned",
+                        value: capsule.unlockDate.formatted(date: .long, time: .omitted)
+                    )
+                    if let locationSummary = capsule.locationSummary {
+                        CapsuleMetaRow(label: "Planted", value: locationSummary)
                     }
                 }
-                .padding(22)
+
+                if let onReplayInAR {
+                    Button("Replay in AR", systemImage: "arkit", action: onReplayInAR)
+                        .buttonStyle(EpochPrimaryButtonStyle())
+                }
             }
         }
     }
 }
 
-private struct CapsuleMetaGrid: View {
-    let capsule: TimeCapsule
+private struct CapsuleRevealCover: View {
+    let coverImage: UIImage
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            CapsuleMetaRow(
-                icon: "calendar",
-                label: "Created",
-                value: capsule.creationDate.formatted(date: .abbreviated, time: .shortened)
-            )
-            CapsuleMetaRow(
-                icon: "lock.open.fill",
-                label: "Unlocked",
-                value: capsule.unlockDate.formatted(date: .complete, time: .omitted)
-            )
-
-            if let locationSummary = capsule.locationSummary {
-                CapsuleMetaRow(
-                    icon: "mappin.and.ellipse",
-                    label: "Buried",
-                    value: locationSummary
-                )
+        Image(uiImage: coverImage)
+            .resizable()
+            .scaledToFill()
+            .frame(maxWidth: .infinity)
+            .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous)
+                    .strokeBorder(EpochPalette.peach.opacity(0.35), lineWidth: 1)
             }
-        }
     }
 }
 
 private struct CapsuleMetaRow: View {
-    let icon: String
     let label: String
     let value: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon)
-                .font(.epochFootnote.weight(.bold))
-                .foregroundStyle(EpochPalette.rose)
-                .frame(width: 22, alignment: .center)
-
-            Text(label)
-                .font(.epochFootnote.weight(.semibold))
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label.uppercased())
+                .font(.epochEyebrow)
+                .tracking(1.8)
                 .foregroundStyle(EpochPalette.cocoa)
-                .frame(width: 74, alignment: .leading)
+                .fixedSize()
+                .frame(width: 92, alignment: .leading)
 
             Text(value)
                 .font(.epochFootnote)

@@ -155,13 +155,13 @@ private struct BuriedCapsulesEmptyState: View {
 
     private var copyBlock: some View {
         VStack(spacing: 10) {
-            Text("No buried capsules yet")
+            Text("No capsules planted yet")
                 .font(.epochTitle)
                 .foregroundStyle(EpochPalette.ink)
                 .multilineTextAlignment(.center)
 
             Text(
-                "Create a capsule with a saved burial spot to drop the first pin here."
+                "Seal a capsule and it will drop its pin right here."
             )
             .font(.epochBody)
             .foregroundStyle(EpochPalette.cocoa)
@@ -431,11 +431,13 @@ private struct CapsuleMapSummaryCard: View {
                 .shadow(color: EpochPalette.coral.opacity(0.3), radius: 6, y: 3)
 
             VStack(alignment: .leading, spacing: 2) {
-                EpochEyebrow("Buried Memories")
+                EpochEyebrow("Planted Memories")
 
-                Text("\(buriedCount) capsules across \(locationCount) spots")
-                    .font(.epochSubheadline.weight(.semibold))
-                    .foregroundStyle(EpochPalette.ink)
+                Text(
+                    "\(buriedCount) capsule\(buriedCount == 1 ? "" : "s") across \(locationCount) spot\(locationCount == 1 ? "" : "s")"
+                )
+                .font(.epochSubheadline.weight(.semibold))
+                .foregroundStyle(EpochPalette.ink)
             }
 
             Spacer(minLength: 0)
@@ -445,9 +447,8 @@ private struct CapsuleMapSummaryCard: View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
+                .strokeBorder(EpochPalette.peach.opacity(0.16), lineWidth: 1)
         }
-        .shadow(color: EpochPalette.cocoa.opacity(0.10), radius: 14, y: 8)
     }
 }
 
@@ -538,4 +539,18 @@ private struct CapsuleMapRowThumbnail: View {
             coverImage = newValue.flatMap(UIImage.init(data:))
         }
     }
+}
+
+#Preview("World map") {
+    let calendar = Calendar.autoupdatingCurrent
+    let buried = TimeCapsule(
+        title: "Summer of 2025",
+        creationDate: calendar.date(byAdding: .day, value: -140, to: .now)!,
+        unlockDate: calendar.date(byAdding: .day, value: 85, to: .now)!,
+        latitude: 40.7128,
+        longitude: -74.0060
+    )
+
+    return CapsuleWorldMapView(capsules: [buried])
+        .preferredColorScheme(.dark)
 }

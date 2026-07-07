@@ -26,11 +26,11 @@ struct CapsuleARExperienceView: View {
 
     private var openPrompt: String {
         if hasOpenedCapsule {
-            return "Walk around and tap a memory to relive it."
+            return "Walk around them — get closer, look behind you."
         }
         return isUnlocked
-            ? "Hold the capsule to open it."
-            : "Hold the capsule for a quick preview."
+            ? "Press and hold it for a couple of seconds. You can also tap another spot to move it."
+            : "Press and hold it for a quick peek. Tap another spot to move it."
     }
 
     var body: some View {
@@ -69,6 +69,7 @@ struct CapsuleARExperienceView: View {
                     ? openPrompt : "Move slowly so ARKit can map the room.",
                 holdProgress: holdProgress,
                 showsPagesButton: hasOpenedCapsule,
+                showsExploreHints: hasOpenedCapsule,
                 onViewPages: { switchMode(to: .pages) },
                 onClose: { dismiss() }
             )
@@ -132,6 +133,7 @@ private struct CapsuleARHeadsUpOverlay: View {
     let guidanceMessage: String
     let holdProgress: Double
     let showsPagesButton: Bool
+    let showsExploreHints: Bool
     let onViewPages: () -> Void
     let onClose: () -> Void
 
@@ -153,6 +155,7 @@ private struct CapsuleARHeadsUpOverlay: View {
                 statusMessage: statusMessage,
                 guidanceMessage: guidanceMessage,
                 showsPagesButton: showsPagesButton,
+                showsExploreHints: showsExploreHints,
                 onViewPages: onViewPages
             )
         }
@@ -213,6 +216,7 @@ private struct CapsuleARInstructionCard: View {
     let statusMessage: String
     let guidanceMessage: String
     let showsPagesButton: Bool
+    let showsExploreHints: Bool
     let onViewPages: () -> Void
 
     var body: some View {
@@ -224,6 +228,13 @@ private struct CapsuleARInstructionCard: View {
             Text(guidanceMessage)
                 .font(.system(.footnote, design: .rounded))
                 .foregroundStyle(.white.opacity(0.78))
+
+            if showsExploreHints {
+                HStack(spacing: 8) {
+                    CapsuleARHintChip(systemImage: "hand.tap", text: "Tap to relive")
+                    CapsuleARHintChip(systemImage: "hand.draw", text: "Drag to move")
+                }
+            }
 
             if showsPagesButton {
                 Button("See everything", systemImage: "rectangle.grid.2x2", action: onViewPages)
@@ -238,6 +249,20 @@ private struct CapsuleARInstructionCard: View {
         .clipShape(.rect(cornerRadius: 24))
         .padding(.horizontal, 16)
         .padding(.bottom, 24)
+    }
+}
+
+private struct CapsuleARHintChip: View {
+    let systemImage: String
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: systemImage)
+            .font(.system(.caption, design: .rounded).weight(.semibold))
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(Color.white.opacity(0.14), in: .capsule)
     }
 }
 
@@ -833,7 +858,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             parent.onStatusMessageChanged(
                 items.isEmpty
                     ? "This capsule has no memories to float — view it as pages."
-                    : "Explore your memories — tap one."
+                    : "Your memories are floating all around you."
             )
             parent.onCapsuleOpened()
         }

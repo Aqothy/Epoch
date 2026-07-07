@@ -49,9 +49,10 @@ struct CapsuleDetailView: View {
                     )
                 }
             } else {
-                ProgressView("Opening capsule...")
-                    .font(.system(.body, design: .rounded).weight(.semibold))
-                    .foregroundStyle(EpochPalette.ink)
+                ProgressView("Opening…")
+                    .font(.epochWhisper)
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .tint(EpochPalette.rose)
             }
         }
         .navigationTitle(capsule.displayTitle)
