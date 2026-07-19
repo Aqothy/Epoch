@@ -4,7 +4,7 @@ enum CapsuleMediaKind {
     case audio
     case video
 
-    var directoryName: String {
+    nonisolated var directoryName: String {
         switch self {
         case .audio:
             return "Audio"
@@ -77,13 +77,13 @@ enum CapsuleMediaStorage {
         url.lastPathComponent
     }
 
-    static func resolveURLs(fileNames: [String], kind: CapsuleMediaKind) -> [URL] {
+    nonisolated static func resolveURLs(fileNames: [String], kind: CapsuleMediaKind) -> [URL] {
         fileNames.map { fileName in
             resolveURL(fileName: fileName, kind: kind)
         }
     }
 
-    static func directoryURL(for kind: CapsuleMediaKind) -> URL {
+    nonisolated static func directoryURL(for kind: CapsuleMediaKind) -> URL {
         let directory = URL.applicationSupportDirectory
             .appending(path: "EpochMedia", directoryHint: .isDirectory)
             .appending(path: kind.directoryName, directoryHint: .isDirectory)
@@ -98,7 +98,7 @@ enum CapsuleMediaStorage {
         return directory
     }
 
-    private static func resolveURL(fileName: String, kind: CapsuleMediaKind) -> URL {
+    nonisolated private static func resolveURL(fileName: String, kind: CapsuleMediaKind) -> URL {
         directoryURL(for: kind).appending(path: fileName)
     }
 

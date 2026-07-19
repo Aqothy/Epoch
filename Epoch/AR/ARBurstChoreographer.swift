@@ -299,7 +299,8 @@ final class ARBurstChoreographer {
         // this orb instead of double-playing it.
         playingOrbEntityName = item.entityName
 
-        runAnimationTask {
+        runAnimationTask { [weak self] in
+            guard let self else { return }
             guard
                 let resource = try? await AudioFileResource(
                     contentsOf: url,
