@@ -23,6 +23,7 @@ struct CapsuleARExperienceView: View {
     @State private var hasOpenedCapsule = false
     @State private var curatedItems: [ARPreviewItem]?
     @State private var stickerImages: [UIImage] = []
+    @State private var coverImage: UIImage?
 
     private var openPrompt: String {
         if hasOpenedCapsule {
@@ -38,7 +39,7 @@ struct CapsuleARExperienceView: View {
             if ARWorldTrackingConfiguration.isSupported {
                 CapsuleARCameraView(
                     capsuleTitle: capsule.displayTitle,
-                    coverImage: capsule.coverImage,
+                    coverImage: coverImage,
                     selectedItem: selectedItem,
                     curatedItems: curatedItems,
                     stickerImages: stickerImages,
@@ -96,6 +97,10 @@ struct CapsuleARExperienceView: View {
         .statusBarHidden()
         .task {
             guard curatedItems == nil else { return }
+            // Decode once up front; `capsule.coverImage` re-decodes on every
+            // access, and body re-runs at ~20 Hz while the hold gesture
+            // publishes progress.
+            coverImage = capsule.coverImage
             stickerImages = capsule.stickerData.compactMap(UIImage.init(data:))
             curatedItems = await ARMemoryCurator.curate(from: capsule)
         }

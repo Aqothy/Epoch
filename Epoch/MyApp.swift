@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct MyApp: App {
-    private var sharedModelContainer: ModelContainer = {
+    private let sharedModelContainer: ModelContainer = {
         let schema = Schema([TimeCapsule.self])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

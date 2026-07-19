@@ -2,19 +2,11 @@ import SwiftUI
 import UIKit
 
 struct CapsuleMemoryBrowser: View {
-    let capsule: TimeCapsule
+    let cards: [CapsuleMemoryCard]
     let audioPlayback: AudioPlaybackController
-
-    private let cards: [CapsuleMemoryCard]
 
     @State private var scrolledCardID: String?
     @State private var expandedCard: CapsuleMemoryCard?
-
-    init(capsule: TimeCapsule, audioPlayback: AudioPlaybackController) {
-        self.capsule = capsule
-        self.audioPlayback = audioPlayback
-        cards = CapsuleMemoryCard.cards(for: capsule)
-    }
 
     private var currentIndex: Int {
         guard let scrolledCardID,
@@ -45,7 +37,6 @@ struct CapsuleMemoryBrowser: View {
                                     .scaleEffect(phase.isIdentity ? 1 : 0.94)
                                     .opacity(phase.isIdentity ? 1 : 0.65)
                             }
-                            .id(card.id)
                         }
                     }
                     .scrollTargetLayout()
@@ -554,17 +545,19 @@ private struct MemoryPhotoDetail: View {
 #Preview("Memory carousel") {
     ScrollView {
         CapsuleMemoryBrowser(
-            capsule: TimeCapsule(
-                title: "Summer of 2025",
-                unlockDate: .now,
-                isOpened: true,
-                capsuleDescription: "A jar of golden afternoons.",
-                textNotes: [
-                    "Remember the smell of pine trees on the ridge trail.",
-                    "Short note to future us.",
-                ],
-                eventTitle: "Lake weekend",
-                eventSummary: "Three days off the grid with the whole crew."
+            cards: CapsuleMemoryCard.cards(
+                for: TimeCapsule(
+                    title: "Summer of 2025",
+                    unlockDate: .now,
+                    isOpened: true,
+                    capsuleDescription: "A jar of golden afternoons.",
+                    textNotes: [
+                        "Remember the smell of pine trees on the ridge trail.",
+                        "Short note to future us.",
+                    ],
+                    eventTitle: "Lake weekend",
+                    eventSummary: "Three days off the grid with the whole crew."
+                )
             ),
             audioPlayback: AudioPlaybackController()
         )

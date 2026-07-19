@@ -20,6 +20,28 @@ struct CreateCapsuleView: View {
         case draftSaveFailed
 
         var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .microphoneDenied: "Microphone Access Needed"
+            case .voiceImportFailed: "Unable to Import Recording"
+            case .saveFailed: "Unable to Save Capsule"
+            case .draftSaveFailed: "Unable to Save Draft"
+            }
+        }
+
+        var message: String {
+            switch self {
+            case .microphoneDenied:
+                "Enable microphone access in Settings to record a voice memo."
+            case .voiceImportFailed:
+                "Choose a supported audio file and try again."
+            case .saveFailed:
+                "The capsule could not be saved."
+            case .draftSaveFailed:
+                "Your draft could not be saved."
+            }
+        }
     }
 
     private let editingCapsule: TimeCapsule?
@@ -111,6 +133,17 @@ struct CreateCapsuleView: View {
         draft.hasUserContent && !hasPersistedProgress
     }
 
+    private var isAlertPresented: Binding<Bool> {
+        Binding(
+            get: { presentedAlert != nil },
+            set: { if !$0 { presentedAlert = nil } }
+        )
+    }
+
+    private var alertTitle: String {
+        presentedAlert?.title ?? ""
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -170,34 +203,14 @@ struct CreateCapsuleView: View {
                         .transition(.opacity)
                 }
             }
-            .alert(item: $presentedAlert) { alert in
-                switch alert {
-                case .microphoneDenied:
-                    Alert(
-                        title: Text("Microphone Access Needed"),
-                        message: Text(
-                            "Enable microphone access in Settings to record a voice memo."),
-                        dismissButton: .cancel(Text("OK"))
-                    )
-                case .voiceImportFailed:
-                    Alert(
-                        title: Text("Unable to Import Recording"),
-                        message: Text("Choose a supported audio file and try again."),
-                        dismissButton: .cancel(Text("OK"))
-                    )
-                case .saveFailed:
-                    Alert(
-                        title: Text("Unable to Save Capsule"),
-                        message: Text("The capsule could not be saved."),
-                        dismissButton: .cancel(Text("OK"))
-                    )
-                case .draftSaveFailed:
-                    Alert(
-                        title: Text("Unable to Save Draft"),
-                        message: Text("Your draft could not be saved."),
-                        dismissButton: .cancel(Text("OK"))
-                    )
-                }
+            .alert(
+                alertTitle,
+                isPresented: isAlertPresented,
+                presenting: presentedAlert
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { alert in
+                Text(alert.message)
             }
             .confirmationDialog(
                 "Save this draft before closing?",
@@ -345,10 +358,10 @@ struct CreateCapsuleView: View {
                 polaroidItems: $polaroidItems,
                 stickerItems: $stickerItems,
                 videoItems: $videoItems,
+                polaroids: $draft.polaroids,
                 focusedField: $focusedField,
                 coverImage: draft.visionBoard.coverPreviewImage,
                 hasVisionBoard: draft.visionBoard.hasContent,
-                polaroids: draft.polaroids,
                 stickers: draft.stickers,
                 videos: draft.videoMemories,
                 onEditCover: { isPresentingCoverEditor = true },
@@ -357,7 +370,6 @@ struct CreateCapsuleView: View {
                     draft.visionBoard = VisionBoardDraft()
                 },
                 onPreviewVideo: { previewedVideo = $0 },
-                onUpdatePolaroidCaption: updatePolaroidCaption,
                 onRemovePolaroid: removePolaroid,
                 onRemoveSticker: removeSticker,
                 onRemoveVideo: removeVideo
@@ -464,9 +476,7 @@ struct CreateCapsuleView: View {
             }
             Task {
                 try? await Task.sleep(for: .milliseconds(3400))
-                await MainActor.run {
-                    dismiss()
-                }
+                dismiss()
             }
         } catch {
             modelContext.rollback()
@@ -515,11 +525,6 @@ struct CreateCapsuleView: View {
     private func refreshBurialLocation() {
         shouldApplyNextCurrentLocation = true
         locationManager.requestCurrentLocation()
-    }
-
-    private func updatePolaroidCaption(id: UUID, caption: String) {
-        guard let index = draft.polaroids.firstIndex(where: { $0.id == id }) else { return }
-        draft.polaroids[index].caption = caption
     }
 
     private func removePolaroid(id: UUID) {

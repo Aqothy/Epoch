@@ -8,20 +8,13 @@ struct CapsuleRevealContent: View {
     let audioPlayback: AudioPlaybackController
     /// The hero's "Replay in AR" action. Pages mode passes nil to hide the
     /// button — its top bar already offers "Explore in AR".
-    let onReplayInAR: (() -> Void)?
+    var onReplayInAR: (() -> Void)? = nil
 
-    private let coverImage: UIImage?
-
-    init(
-        capsule: TimeCapsule,
-        audioPlayback: AudioPlaybackController,
-        onReplayInAR: (() -> Void)? = nil
-    ) {
-        self.capsule = capsule
-        self.audioPlayback = audioPlayback
-        self.onReplayInAR = onReplayInAR
-        coverImage = capsule.coverImageData.flatMap(UIImage.init(data:))
-    }
+    // Decoding the cover and building the memory deck touch every stored
+    // image blob, so both run once in `.task` instead of on every body
+    // evaluation.
+    @State private var coverImage: UIImage?
+    @State private var cards: [CapsuleMemoryCard] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 36) {
@@ -33,12 +26,16 @@ struct CapsuleRevealContent: View {
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
 
-            CapsuleMemoryBrowser(capsule: capsule, audioPlayback: audioPlayback)
+            CapsuleMemoryBrowser(cards: cards, audioPlayback: audioPlayback)
         }
         .frame(maxWidth: 1200)
         .padding(.horizontal, 24)
         .padding(.vertical, 24)
         .frame(maxWidth: .infinity)
+        .task {
+            coverImage = capsule.coverImageData.flatMap(UIImage.init(data:))
+            cards = CapsuleMemoryCard.cards(for: capsule)
+        }
     }
 }
 

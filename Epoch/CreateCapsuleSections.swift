@@ -111,9 +111,9 @@ struct ComposerWordsStep: View {
                 VStack(alignment: .leading, spacing: 16) {
                     EpochEyebrow("Notes to the future")
 
-                    ForEach(notes) { note in
+                    ForEach($notes) { $note in
                         ComposerNoteCard(
-                            text: noteBinding(for: note.id),
+                            text: $note.text,
                             tint: noteTint(for: note.id),
                             canRemove: notes.count > 1,
                             onRemove: { removeNote(id: note.id) },
@@ -139,16 +139,6 @@ struct ComposerWordsStep: View {
     private func noteTint(for id: UUID) -> Color {
         let index = notes.firstIndex(where: { $0.id == id }) ?? 0
         return Self.noteTints[index % Self.noteTints.count]
-    }
-
-    private func noteBinding(for id: UUID) -> Binding<String> {
-        Binding(
-            get: { notes.first(where: { $0.id == id })?.text ?? "" },
-            set: { newValue in
-                guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
-                notes[index].text = newValue
-            }
-        )
     }
 
     private func removeNote(id: UUID) {
@@ -196,17 +186,16 @@ struct ComposerMemoriesStep: View {
     @Binding var polaroidItems: [PhotosPickerItem]
     @Binding var stickerItems: [PhotosPickerItem]
     @Binding var videoItems: [PhotosPickerItem]
+    @Binding var polaroids: [ProcessedVisualAsset]
     @FocusState.Binding var focusedField: CapsuleComposerField?
 
     let coverImage: UIImage?
     let hasVisionBoard: Bool
-    let polaroids: [ProcessedVisualAsset]
     let stickers: [ProcessedVisualAsset]
     let videos: [DraftVideoMemory]
     let onEditCover: () -> Void
     let onRemoveCover: () -> Void
     let onPreviewVideo: (DraftVideoMemory) -> Void
-    let onUpdatePolaroidCaption: (UUID, String) -> Void
     let onRemovePolaroid: (UUID) -> Void
     let onRemoveSticker: (UUID) -> Void
     let onRemoveVideo: (UUID) -> Void
@@ -214,52 +203,50 @@ struct ComposerMemoriesStep: View {
     var body: some View {
         ComposerStepScaffold(step: .memories) {
             VStack(alignment: .leading, spacing: 34) {
-                coverSection
+                ComposerCoverSection(
+                    coverImage: coverImage,
+                    hasVisionBoard: hasVisionBoard,
+                    onEditCover: onEditCover,
+                    onRemoveCover: onRemoveCover
+                )
 
-                VStack(alignment: .leading, spacing: 14) {
-                    EpochEyebrow("Add pieces")
-
-                    HStack(spacing: 12) {
-                        VisualAssetMultiPickerButton(
-                            selection: $polaroidItems,
-                            title: "Photos",
-                            systemImage: "photo",
-                            labelStyle: .tile
-                        )
-
-                        VisualAssetMultiPickerButton(
-                            selection: $videoItems,
-                            title: "Videos",
-                            systemImage: "video",
-                            matching: .videos,
-                            labelStyle: .tile
-                        )
-
-                        VisualAssetMultiPickerButton(
-                            selection: $stickerItems,
-                            title: "Stickers",
-                            systemImage: "seal",
-                            labelStyle: .tile
-                        )
-                    }
-                }
+                ComposerPiecePickers(
+                    polaroidItems: $polaroidItems,
+                    videoItems: $videoItems,
+                    stickerItems: $stickerItems
+                )
 
                 if !polaroids.isEmpty {
-                    photoStrip
+                    ComposerPhotoStrip(
+                        polaroids: $polaroids,
+                        focusedField: $focusedField,
+                        onRemovePolaroid: onRemovePolaroid
+                    )
                 }
 
                 if !videos.isEmpty {
-                    videoStrip
+                    ComposerVideoStrip(
+                        videos: videos,
+                        onPreviewVideo: onPreviewVideo,
+                        onRemoveVideo: onRemoveVideo
+                    )
                 }
 
                 if !stickers.isEmpty {
-                    stickerGrid
+                    ComposerStickerGrid(stickers: stickers, onRemoveSticker: onRemoveSticker)
                 }
             }
         }
     }
+}
 
-    private var coverSection: some View {
+private struct ComposerCoverSection: View {
+    let coverImage: UIImage?
+    let hasVisionBoard: Bool
+    let onEditCover: () -> Void
+    let onRemoveCover: () -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             EpochEyebrow("The cover")
 
@@ -268,7 +255,7 @@ struct ComposerMemoriesStep: View {
                     EpochHaptics.tap()
                     onEditCover()
                 } label: {
-                    coverPreview
+                    ComposerCoverPreview(coverImage: coverImage, hasVisionBoard: hasVisionBoard)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(hasVisionBoard ? "Edit cover" : "Design a cover")
@@ -293,9 +280,13 @@ struct ComposerMemoriesStep: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private var coverPreview: some View {
+private struct ComposerCoverPreview: View {
+    let coverImage: UIImage?
+    let hasVisionBoard: Bool
+
+    var body: some View {
         Color.clear
             .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
             .overlay {
@@ -328,16 +319,57 @@ struct ComposerMemoriesStep: View {
                             : StrokeStyle(lineWidth: 1, dash: [6, 5])
                     )
             }
-
     }
+}
 
-    private var photoStrip: some View {
+private struct ComposerPiecePickers: View {
+    @Binding var polaroidItems: [PhotosPickerItem]
+    @Binding var videoItems: [PhotosPickerItem]
+    @Binding var stickerItems: [PhotosPickerItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            EpochEyebrow("Add pieces")
+
+            HStack(spacing: 12) {
+                VisualAssetMultiPickerButton(
+                    selection: $polaroidItems,
+                    title: "Photos",
+                    systemImage: "photo",
+                    labelStyle: .tile
+                )
+
+                VisualAssetMultiPickerButton(
+                    selection: $videoItems,
+                    title: "Videos",
+                    systemImage: "video",
+                    matching: .videos,
+                    labelStyle: .tile
+                )
+
+                VisualAssetMultiPickerButton(
+                    selection: $stickerItems,
+                    title: "Stickers",
+                    systemImage: "seal",
+                    labelStyle: .tile
+                )
+            }
+        }
+    }
+}
+
+private struct ComposerPhotoStrip: View {
+    @Binding var polaroids: [ProcessedVisualAsset]
+    @FocusState.Binding var focusedField: CapsuleComposerField?
+    let onRemovePolaroid: (UUID) -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             EpochEyebrow("Photos")
 
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 18) {
-                    ForEach(polaroids) { polaroid in
+                    ForEach($polaroids) { $polaroid in
                         VStack(alignment: .leading, spacing: 10) {
                             PolaroidFrame(
                                 image: polaroid.previewImage,
@@ -349,17 +381,10 @@ struct ComposerMemoriesStep: View {
                                 }
                             }
 
-                            TextField(
-                                "Add a caption…",
-                                text: Binding(
-                                    get: { polaroid.caption },
-                                    set: { onUpdatePolaroidCaption(polaroid.id, $0) }
-                                ),
-                                axis: .vertical
-                            )
-                            .font(.system(.footnote, design: .serif).italic())
-                            .foregroundStyle(EpochPalette.ink)
-                            .focused($focusedField, equals: .polaroidCaption(polaroid.id))
+                            TextField("Add a caption…", text: $polaroid.caption, axis: .vertical)
+                                .font(.system(.footnote, design: .serif).italic())
+                                .foregroundStyle(EpochPalette.ink)
+                                .focused($focusedField, equals: .polaroidCaption(polaroid.id))
 
                             HairlineField(
                                 isFocused: focusedField == .polaroidCaption(polaroid.id))
@@ -372,8 +397,14 @@ struct ComposerMemoriesStep: View {
             .scrollIndicators(.hidden)
         }
     }
+}
 
-    private var videoStrip: some View {
+private struct ComposerVideoStrip: View {
+    let videos: [DraftVideoMemory]
+    let onPreviewVideo: (DraftVideoMemory) -> Void
+    let onRemoveVideo: (UUID) -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             EpochEyebrow("Videos")
 
@@ -427,8 +458,13 @@ struct ComposerMemoriesStep: View {
             .scrollIndicators(.hidden)
         }
     }
+}
 
-    private var stickerGrid: some View {
+private struct ComposerStickerGrid: View {
+    let stickers: [ProcessedVisualAsset]
+    let onRemoveSticker: (UUID) -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             EpochEyebrow("Stickers")
 
@@ -520,10 +556,9 @@ struct ComposerVoiceStep: View {
                     VStack(alignment: .leading, spacing: 12) {
                         EpochEyebrow("Kept so far")
 
-                        ForEach(recordedAudioURLs, id: \.self) { url in
-                            let position = (recordedAudioURLs.firstIndex(of: url) ?? 0) + 1
+                        ForEach(Array(recordedAudioURLs.enumerated()), id: \.element) { index, url in
                             ComposerMemoRow(
-                                title: "Memo \(position)",
+                                title: "Memo \(index + 1)",
                                 isPlaying: activeAudioURL == url && isAudioPlaying,
                                 onTogglePlayback: { onTogglePlayback(url) },
                                 onDelete: { onDeleteAudio(url) }
@@ -1143,6 +1178,7 @@ struct SealCeremonyView: View {
     @Previewable @State var polaroidItems: [PhotosPickerItem] = []
     @Previewable @State var stickerItems: [PhotosPickerItem] = []
     @Previewable @State var videoItems: [PhotosPickerItem] = []
+    @Previewable @State var polaroids: [ProcessedVisualAsset] = []
     @Previewable @FocusState var focusedField: CapsuleComposerField?
 
     return ZStack {
@@ -1154,16 +1190,15 @@ struct SealCeremonyView: View {
                 polaroidItems: $polaroidItems,
                 stickerItems: $stickerItems,
                 videoItems: $videoItems,
+                polaroids: $polaroids,
                 focusedField: $focusedField,
                 coverImage: nil,
                 hasVisionBoard: false,
-                polaroids: [],
                 stickers: [],
                 videos: [],
                 onEditCover: {},
                 onRemoveCover: {},
                 onPreviewVideo: { _ in },
-                onUpdatePolaroidCaption: { _, _ in },
                 onRemovePolaroid: { _ in },
                 onRemoveSticker: { _ in },
                 onRemoveVideo: { _ in }

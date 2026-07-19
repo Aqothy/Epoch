@@ -197,7 +197,7 @@ struct VisionBoardEditorView: View {
                     .ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    editorHeader
+                    VisionBoardEditorHeader(onCancel: { dismiss() }, onSave: saveBoard)
 
                     editorLayout
                 }
@@ -237,38 +237,6 @@ struct VisionBoardEditorView: View {
                 }
             }
         }
-    }
-
-    /// A slim custom top bar that replaces the navigation chrome so the canvas
-    /// gets the full height of the screen.
-    private var editorHeader: some View {
-        ZStack {
-            Text("Capsule cover")
-                .font(.epochHeadline)
-                .foregroundStyle(EpochPalette.ink)
-
-            HStack {
-                Button("Cancel") {
-                    dismiss()
-                }
-                .font(.epochBody)
-                .foregroundStyle(EpochPalette.ink)
-
-                Spacer()
-
-                Button {
-                    saveBoard()
-                } label: {
-                    Text("Save")
-                        .font(.epochSubheadline.weight(.bold))
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(EpochPalette.rose)
-                .controlSize(.regular)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
     private var editorLayout: some View {
@@ -423,6 +391,39 @@ struct VisionBoardEditorView: View {
     private func addLayer(_ layer: VisionBoardLayer) {
         board.layers.append(layer)
         selectedLayerID = layer.id
+    }
+}
+
+/// A slim custom top bar that replaces the navigation chrome so the canvas
+/// gets the full height of the screen.
+private struct VisionBoardEditorHeader: View {
+    let onCancel: () -> Void
+    let onSave: () -> Void
+
+    var body: some View {
+        ZStack {
+            Text("Capsule cover")
+                .font(.epochHeadline)
+                .foregroundStyle(EpochPalette.ink)
+
+            HStack {
+                Button("Cancel", action: onCancel)
+                    .font(.epochBody)
+                    .foregroundStyle(EpochPalette.ink)
+
+                Spacer()
+
+                Button(action: onSave) {
+                    Text("Save")
+                        .font(.epochSubheadline.weight(.bold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(EpochPalette.rose)
+                .controlSize(.regular)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }
 

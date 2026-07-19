@@ -20,7 +20,7 @@ struct CapsuleBurialLocation: Equatable {
 
 @MainActor
 @Observable
-class CapsuleLocationManager: NSObject {
+final class CapsuleLocationManager: NSObject {
     private(set) var capturedLocation: CapsuleBurialLocation?
     private(set) var isRequestingLocation = false
     private(set) var errorMessage: String?
