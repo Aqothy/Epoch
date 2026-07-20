@@ -2,7 +2,6 @@ import RealityKit
 
 /// Animates every entity carrying an `ARIdleBobComponent`: one system clock
 /// moves all idle burst entities, instead of a `Task` per card.
-@MainActor
 final class ARIdleBobSystem: System {
     private static let query = EntityQuery(where: .has(ARIdleBobComponent.self))
 

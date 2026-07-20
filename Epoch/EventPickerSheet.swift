@@ -69,7 +69,6 @@ struct EventPickerSheet: View {
         dismiss()
     }
 
-    @MainActor
     private func loadEvents() async {
         isLoading = true
         statusMessage = nil

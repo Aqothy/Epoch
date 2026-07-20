@@ -18,7 +18,6 @@ struct CapsuleBurialLocation: Equatable {
     }
 }
 
-@MainActor
 @Observable
 final class CapsuleLocationManager: NSObject {
     private(set) var capturedLocation: CapsuleBurialLocation?
@@ -57,27 +56,40 @@ final class CapsuleLocationManager: NSObject {
         errorMessage = nil
         isRequestingLocation = false
     }
+
+    private func handleAuthorizationChange(_ authorizationStatus: CLAuthorizationStatus) {
+        switch authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            manager.requestLocation()
+        case .denied, .restricted:
+            errorMessage = "Allow location access to place this capsule here."
+            isRequestingLocation = false
+        case .notDetermined:
+            break
+        @unknown default:
+            errorMessage = "This device reported an unknown location permission state."
+            isRequestingLocation = false
+        }
+    }
+
+    private func handleLocationUpdate(_ coordinate: CLLocationCoordinate2D) {
+        capturedLocation = CapsuleBurialLocation(coordinate: coordinate)
+        errorMessage = nil
+        isRequestingLocation = false
+    }
+
+    private func handleLocationFailure() {
+        errorMessage = "Unable to capture your current location."
+        isRequestingLocation = false
+    }
 }
 
 extension CapsuleLocationManager: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let authorizationStatus = manager.authorizationStatus
 
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-
-            switch authorizationStatus {
-            case .authorizedAlways, .authorizedWhenInUse:
-                self.manager.requestLocation()
-            case .denied, .restricted:
-                errorMessage = "Allow location access to place this capsule here."
-                isRequestingLocation = false
-            case .notDetermined:
-                break
-            @unknown default:
-                errorMessage = "This device reported an unknown location permission state."
-                isRequestingLocation = false
-            }
+        Task { [weak self] in
+            await self?.handleAuthorizationChange(authorizationStatus)
         }
     }
 
@@ -85,27 +97,22 @@ extension CapsuleLocationManager: CLLocationManagerDelegate {
         _ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]
     ) {
         guard let location = locations.last else {
-            Task { @MainActor [weak self] in
-                self?.errorMessage = "Unable to capture your current location."
-                self?.isRequestingLocation = false
+            Task { [weak self] in
+                await self?.handleLocationFailure()
             }
             return
         }
 
         let coordinate = location.coordinate
 
-        Task { @MainActor [weak self] in
-            let capturedLocation = CapsuleBurialLocation(coordinate: coordinate)
-            self?.capturedLocation = capturedLocation
-            self?.errorMessage = nil
-            self?.isRequestingLocation = false
+        Task { [weak self] in
+            await self?.handleLocationUpdate(coordinate)
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor [weak self] in
-            self?.errorMessage = "Unable to capture your current location."
-            self?.isRequestingLocation = false
+        Task { [weak self] in
+            await self?.handleLocationFailure()
         }
     }
 }

@@ -8,7 +8,6 @@ extension VisionBoardDraft {
         return try? JSONEncoder().encode(PersistedVisionBoardDraft(self))
     }
 
-    @MainActor
     init?(persistedEditorData data: Data) {
         guard let persistedDraft = try? JSONDecoder().decode(
             PersistedVisionBoardDraft.self,
@@ -26,7 +25,6 @@ private struct PersistedVisionBoardDraft: Codable {
     var drawingData: Data
     var coverImageData: Data?
 
-    @MainActor
     init(_ draft: VisionBoardDraft) {
         if let baseAsset = draft.baseAsset {
             self.baseAsset = PersistedVisualAsset(baseAsset)
@@ -44,7 +42,6 @@ private struct PersistedVisionBoardDraft: Codable {
         coverImageData = draft.coverImageData
     }
 
-    @MainActor
     func makeDraft() -> VisionBoardDraft {
         VisionBoardDraft(
             baseAsset: baseAsset?.makeAsset(),
@@ -64,7 +61,6 @@ private struct PersistedVisualAsset: Codable {
         data = asset.data
     }
 
-    @MainActor
     func makeAsset() -> ProcessedVisualAsset? {
         ProcessedVisualAsset(id: id, data: data)
     }
@@ -81,7 +77,6 @@ private struct PersistedVisionBoardLayer: Codable {
         content = PersistedVisionBoardLayerContent(layer.content)
     }
 
-    @MainActor
     func makeLayer() -> VisionBoardLayer? {
         switch content {
         case .image(let imageContent):

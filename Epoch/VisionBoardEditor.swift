@@ -285,7 +285,6 @@ struct VisionBoardEditorView: View {
         )
     }
 
-    @MainActor
     private func loadBasePhoto(from item: PhotosPickerItem?) async {
         guard let item else { return }
         isLoadingBasePhoto = true
@@ -302,7 +301,6 @@ struct VisionBoardEditorView: View {
         board.baseAsset = ProcessedVisualAsset(data: loadedAsset.data)
     }
 
-    @MainActor
     private func loadOverlayPhotos(from items: [PhotosPickerItem]) async {
         guard !items.isEmpty else { return }
         isLoadingPhotos = true
@@ -321,7 +319,6 @@ struct VisionBoardEditorView: View {
         }
     }
 
-    @MainActor
     private func loadSticker(from item: PhotosPickerItem?) async {
         guard let item else { return }
         isLoadingSticker = true

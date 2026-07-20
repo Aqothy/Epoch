@@ -1,7 +1,6 @@
 import RealityKit
 import UIKit
 
-@MainActor
 final class ARBurstChoreographer {
     struct SceneContext {
         /// The entity spawned content is added to
@@ -124,9 +123,9 @@ final class ARBurstChoreographer {
     /// Runs a short animation follow-up on the main actor, tracked so
     /// `clear()` can cancel it and self-removing on completion so long
     /// sessions don't accumulate finished tasks.
-    private func runAnimationTask(_ body: @escaping @MainActor () async -> Void) {
+    private func runAnimationTask(_ body: @escaping () async -> Void) {
         let id = UUID()
-        animationTasks[id] = Task { @MainActor [weak self] in
+        animationTasks[id] = Task { [weak self] in
             await body()
             self?.animationTasks.removeValue(forKey: id)
         }

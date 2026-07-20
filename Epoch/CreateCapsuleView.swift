@@ -85,7 +85,6 @@ struct CreateCapsuleView: View {
     @State private var mediaURLsPendingDeletion: Set<URL> = []
     @FocusState private var focusedField: CapsuleComposerField?
 
-    @MainActor
     init(capsule: TimeCapsule? = nil) {
         editingCapsule = capsule
         _draft = State(
@@ -564,7 +563,6 @@ struct CreateCapsuleView: View {
         }
     }
 
-    @MainActor
     private func startRecording() async {
         guard await requestMicrophonePermission() else {
             presentedAlert = .microphoneDenied
@@ -684,7 +682,6 @@ struct CreateCapsuleView: View {
         await AVAudioApplication.requestRecordPermission()
     }
 
-    @MainActor
     private func loadStoredDraftVideosIfNeeded() async {
         guard !hasLoadedStoredVideos, let editingCapsule else { return }
         hasLoadedStoredVideos = true
@@ -704,7 +701,6 @@ struct CreateCapsuleView: View {
         draft.videoMemories = storedVideos
     }
 
-    @MainActor
     private func refreshPolaroids(from items: [PhotosPickerItem], token: UUID) async {
         isProcessingPolaroids = true
         defer {
@@ -737,7 +733,6 @@ struct CreateCapsuleView: View {
         draft.polaroids.append(contentsOf: processed)
     }
 
-    @MainActor
     private func refreshStickers(from items: [PhotosPickerItem], token: UUID) async {
         isProcessingSticker = true
         defer {
@@ -766,7 +761,6 @@ struct CreateCapsuleView: View {
         draft.stickers.append(contentsOf: processed)
     }
 
-    @MainActor
     private func refreshVideos(from items: [PhotosPickerItem], token: UUID) async {
         isProcessingVideos = true
         defer {

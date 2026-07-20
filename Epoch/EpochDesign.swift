@@ -55,17 +55,14 @@ struct EpochEyebrow: View {
 }
 
 enum EpochHaptics {
-    @MainActor
     static func tap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
-    @MainActor
     static func emphasis() {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.95)
     }
 
-    @MainActor
     static func celebrate() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

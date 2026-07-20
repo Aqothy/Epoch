@@ -6,7 +6,6 @@ import UIKit
 /// and a glowing orb for audio. Every entity is named after its item, carries
 /// collision + input target components so taps hit it, and billboards loosely
 /// toward the camera.
-@MainActor
 enum ARMemoryCardFactory {
     /// Entities pre-built while the user is still placing/holding the
     /// capsule, so the open-time burst does no mesh, texture, or collision

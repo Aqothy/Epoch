@@ -82,7 +82,7 @@ struct CapsuleDetailView: View {
         .onChange(of: isPresentingARExperience) { oldValue, newValue in
             guard oldValue, !newValue, shouldDismissAfterCancelledOpen else { return }
 
-            Task { @MainActor in
+            Task {
                 try? await Task.sleep(for: .milliseconds(300))
 
                 guard shouldDismissAfterCancelledOpen, !isRevealed, !isPresentingARExperience else {

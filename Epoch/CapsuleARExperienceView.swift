@@ -123,7 +123,7 @@ struct CapsuleARExperienceView: View {
 
         dismiss()
 
-        Task { @MainActor in
+        Task {
             try? await Task.sleep(for: .milliseconds(250))
             onCapsuleTapped()
         }
@@ -333,7 +333,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         uiView.session.pause()
     }
 
-    final class Coordinator: NSObject, @MainActor ARSessionDelegate {
+    final class Coordinator: NSObject, ARSessionDelegate {
         private struct PlacedCapsuleEntities {
             let sceneEntity: Entity
             let interactiveRoot: ModelEntity
@@ -379,7 +379,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             self.parent = parent
         }
 
-        @MainActor
         func attach(to arView: ARView) {
             self.arView = arView
             arView.session.delegate = self
@@ -401,7 +400,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             arView.addGestureRecognizer(panGesture)
         }
 
-        @MainActor
         func configureSession() {
             guard let arView else { return }
 
@@ -418,7 +416,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             // update; publishing state synchronously from here is undefined
             // behavior ("Modifying state during view update"). Defer the
             // initial status to the next run-loop turn.
-            Task { @MainActor in
+            Task {
                 self.parent.onStatusMessageChanged("Tap a floor or table to place your capsule.")
                 self.parent.onPlacementStateChanged(false)
             }
@@ -426,7 +424,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
         /// Stops everything the coordinator animates or plays; called when
         /// the AR cover is dismissed.
-        @MainActor
         func tearDown() {
             openSequenceTask?.cancel()
             holdFeedbackTask?.cancel()
@@ -438,7 +435,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         /// Ends the fly-to-camera focus once SwiftUI clears the selected item
         /// (overlay dismissed). Called from `updateUIView`, so it must no-op
         /// while a focus flight is still in progress.
-        @MainActor
         func syncItemSelection() {
             guard parent.selectedItem == nil, pendingFocusItemID == nil else { return }
             burstChoreographer.endFocus()
@@ -448,7 +444,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         /// transition has covered the camera — hides the AR view so its
         /// rendering stops competing with the scrolling 2D layer. The
         /// session itself keeps running, so returning is instant.
-        @MainActor
         func syncPagesMode() {
             let isActive = parent.isPagesModeActive
             guard isActive != wasPagesModeActive else { return }
@@ -457,7 +452,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
             if isActive {
                 burstChoreographer.stopOrbAudio()
-                pagesHideTask = Task { @MainActor in
+                pagesHideTask = Task {
                     try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled, self.parent.isPagesModeActive else { return }
                     self.arView?.isHidden = true
@@ -470,14 +465,12 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         /// Pre-builds the burst's entities as soon as curation delivers the
         /// items — long before the user finishes the two-second hold — so
         /// open time is pure animation.
-        @MainActor
         func warmTexturesIfNeeded() {
             guard !hasWarmedTextures, let items = parent.curatedItems else { return }
             hasWarmedTextures = true
             ARMemoryCardFactory.warmEntityCache(for: items)
         }
 
-        @MainActor
         @objc
         private func handleTap(_ recognizer: UITapGestureRecognizer) {
             guard let arView else { return }
@@ -521,7 +514,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
         /// Flies the tapped memory toward the camera, then hands it to SwiftUI
         /// for the detail overlay.
-        @MainActor
         private func handleMemoryTap(_ item: ARPreviewItem) {
             guard let arView else { return }
 
@@ -542,7 +534,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
             EpochHaptics.tap()
             pendingFocusItemID = item.id
-            Task { @MainActor in
+            Task {
                 let focused = await burstChoreographer.focus(
                     on: item,
                     cameraTransform: arView.cameraTransform
@@ -554,7 +546,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
         }
 
-        @MainActor
         @objc
         private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
             guard let arView else { return }
@@ -604,7 +595,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         /// Dragging a floating memory carries it around the scene; releasing
         /// drops it where it is. The pan begins only once the finger moves,
         /// so taps (bring-forward) are untouched.
-        @MainActor
         @objc
         private func handlePan(_ recognizer: UIPanGestureRecognizer) {
             guard let arView, hasOpenedCapsule else { return }
@@ -636,12 +626,11 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
         }
 
-        @MainActor
         private func startHoldFeedback() {
             holdFeedbackTask?.cancel()
             let start = Date()
             var lastHapticTime = Date.distantPast
-            holdFeedbackTask = Task { @MainActor in
+            holdFeedbackTask = Task {
                 while !Task.isCancelled {
                     let elapsed = Date().timeIntervalSince(start)
                     let progress = min(elapsed / 2.0, 1.0)
@@ -662,7 +651,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
         }
 
-        @MainActor
         private func playShakeAnimation() {
             guard let capsuleEntity, let base = capsuleBaseTransform else { return }
             let parentEntity = capsuleEntity.parent
@@ -677,7 +665,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
             capsuleEntity.move(
                 to: shakeA, relativeTo: parentEntity, duration: 0.06, timingFunction: .easeInOut)
-            Task { @MainActor in
+            Task {
                 try? await Task.sleep(for: .milliseconds(60))
                 capsuleEntity.move(
                     to: shakeB, relativeTo: parentEntity, duration: 0.06,
@@ -688,7 +676,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
         }
 
-        @MainActor
         private func placeOrMoveCapsule(at location: CGPoint) {
             guard let arView else { return }
 
@@ -730,7 +717,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             parent.onStatusMessageChanged("Hold the capsule to open it.")
         }
 
-        @MainActor
         private func makePlacedCapsuleEntities() -> PlacedCapsuleEntities? {
             let baseMaterial = SimpleMaterial(
                 color: UIColor(red: 0.82, green: 0.64, blue: 0.46, alpha: 1), isMetallic: false)
@@ -771,7 +757,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             )
         }
 
-        @MainActor
         private func makeCoverPanel() -> Entity? {
             guard
                 let lidArtwork = makeLidArtworkImage(),
@@ -791,7 +776,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             return panel
         }
 
-        @MainActor
         private func playOpenSequence() {
             guard !isOpeningCapsule else { return }
             guard let capsuleEntity else { return }
@@ -816,7 +800,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
 
             openSequenceTask?.cancel()
-            openSequenceTask = Task { @MainActor in
+            openSequenceTask = Task {
                 try? await Task.sleep(for: .milliseconds(650))
                 guard !Task.isCancelled else { return }
 
@@ -833,7 +817,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         /// Bursts the curated memories out of the open capsule, then unlocks
         /// exploration: memory taps, the pages toggle, and the "mark opened"
         /// callback — without ever dismissing the AR cover.
-        @MainActor
         private func playMemoryBurst() async {
             guard let arView, let anchor = capsuleAnchor else { return }
 
@@ -873,7 +856,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
         /// done. If it is still preparing after a short grace period, keep the
         /// capsule open in a loading state instead of falsely completing with
         /// no memories.
-        @MainActor
         private func waitForCuratedItems() async -> [ARPreviewItem]? {
             let loadingMessageDeadline = ContinuousClock.now + .seconds(4)
             var hasShownLoadingMessage = false
@@ -891,7 +873,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             return parent.curatedItems
         }
 
-        @MainActor
         private func makeLidArtworkImage() -> UIImage? {
             let targetSize = CGSize(width: 1200, height: 960)
             let renderer = UIGraphicsImageRenderer(size: targetSize)
@@ -935,7 +916,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
         }
 
-        @MainActor
         private func makeTextureResource(from image: UIImage, name: String) -> TextureResource? {
             guard let cgImage = normalizedImage(image)?.cgImage else { return nil }
             return try? TextureResource(
@@ -945,7 +925,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             )
         }
 
-        @MainActor
         private func normalizedImage(_ image: UIImage?) -> UIImage? {
             guard let image else { return nil }
             if image.imageOrientation == .up {
@@ -958,7 +937,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             }
         }
 
-        @MainActor
         private func aspectFitRect(for imageSize: CGSize, in bounds: CGRect) -> CGRect {
             guard imageSize.width > 0, imageSize.height > 0 else { return bounds }
 
@@ -972,7 +950,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             )
         }
 
-        @MainActor
         private func entityBelongsToCapsule(_ entity: Entity) -> Bool {
             guard let capsuleEntity else { return false }
 
@@ -987,7 +964,6 @@ private struct CapsuleARCameraView: UIViewRepresentable {
             return false
         }
 
-        @MainActor
         func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {
             guard !isOpeningCapsule else { return }
 

@@ -2,7 +2,6 @@ import AVFoundation
 import Foundation
 import Observation
 
-@MainActor
 @Observable
 final class AudioPlaybackController: NSObject {
     private(set) var activeURL: URL?
@@ -88,8 +87,8 @@ final class AudioPlaybackController: NSObject {
 
 extension AudioPlaybackController: AVAudioPlayerDelegate {
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor [weak self] in
-            self?.stopPlayback()
+        Task { [weak self] in
+            await self?.stopPlayback()
         }
     }
 }

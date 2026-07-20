@@ -21,7 +21,6 @@ struct CreateCapsuleDraft {
 
     init() {}
 
-    @MainActor
     init(capsule: TimeCapsule) {
         title = capsule.title
         capsuleDescription = capsule.capsuleDescription
@@ -210,7 +209,6 @@ struct ProcessedVisualAsset: Identifiable {
         self.caption = caption
     }
 
-    @MainActor
     init?(id: UUID = UUID(), data: Data, caption: String = "") {
         guard let previewImage = UIImage(data: data) else { return nil }
         self.init(id: id, data: data, previewImage: previewImage, caption: caption)
