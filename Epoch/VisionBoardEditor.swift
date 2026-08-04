@@ -4,8 +4,6 @@ import SwiftUI
 import UIKit
 
 struct VisionBoardDraft {
-    static let coverAspectRatio: CGFloat = 4 / 3
-
     var baseAsset: ProcessedVisualAsset?
     var layers: [VisionBoardLayer] = []
     var drawingData = Data()
@@ -494,7 +492,7 @@ private struct VisionBoardCanvas: View {
                 updateCanvasSize(newSize)
             }
         }
-        .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
+        .aspectRatio(EpochMetrics.coverAspectRatio, contentMode: .fit)
     }
 
     private func updateCanvasSize(_ canvasSize: CGSize) {

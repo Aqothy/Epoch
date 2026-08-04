@@ -115,7 +115,7 @@ private struct CapsuleRevealCover: View {
             .resizable()
             .scaledToFill()
             .frame(maxWidth: .infinity)
-            .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
+            .aspectRatio(EpochMetrics.coverAspectRatio, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous)

@@ -288,7 +288,7 @@ private struct ComposerCoverPreview: View {
 
     var body: some View {
         Color.clear
-            .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
+            .aspectRatio(EpochMetrics.coverAspectRatio, contentMode: .fit)
             .overlay {
                 if let coverImage {
                     Image(uiImage: coverImage)
@@ -970,7 +970,7 @@ struct ComposerSealSummaryCard: View {
                     .resizable()
                     .scaledToFill()
                     .frame(maxWidth: .infinity)
-                    .aspectRatio(VisionBoardDraft.coverAspectRatio, contentMode: .fit)
+                    .aspectRatio(EpochMetrics.coverAspectRatio, contentMode: .fit)
                     .clipShape(
                         RoundedRectangle(cornerRadius: EpochMetrics.tile, style: .continuous))
             }

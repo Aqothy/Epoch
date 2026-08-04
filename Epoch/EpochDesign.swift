@@ -18,6 +18,7 @@ enum EpochMetrics {
     static let tile: CGFloat = 18
     static let control: CGFloat = 16
     static let inset: CGFloat = 22
+    static let coverAspectRatio: CGFloat = 4 / 3
 }
 
 extension Font {
