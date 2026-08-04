@@ -6,20 +6,99 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		F3ED871D300E9C1100EDB555 /* EpochClip.app in Embed App Clips */ = {isa = PBXBuildFile; fileRef = F3ED8711300E9C1000EDB555 /* EpochClip.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F3ED871B300E9C1100EDB555 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F37875702FE62FB600DE847A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F3ED8710300E9C1000EDB555;
+			remoteInfo = EpochClip;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F3ED871E300E9C1100EDB555 /* Embed App Clips */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/AppClips";
+			dstSubfolderSpec = 16;
+			files = (
+				F3ED871D300E9C1100EDB555 /* EpochClip.app in Embed App Clips */,
+			);
+			name = "Embed App Clips";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		F37875782FE62FB600DE847A /* Epoch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Epoch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F3ED8711300E9C1000EDB555 /* EpochClip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EpochClip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		F3F03E8C3012F32900874113 /* Exceptions for "Epoch" folder in "EpochClip" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				CapsuleDetailView.swift,
+				CapsuleLocationManager.swift,
+				CapsuleLocationPickerSheet.swift,
+				CapsuleWorldMapView.swift,
+				ContentView.swift,
+				CreateCapsuleDraft.swift,
+				CreateCapsuleSections.swift,
+				CreateCapsuleView.swift,
+				EpochMapPin.swift,
+				EventPickerSheet.swift,
+				MyApp.swift,
+				Sharing/CapsuleShareProgressView.swift,
+				Sharing/CapsuleShareSheet.swift,
+				Sharing/SharedCapsuleLinkHandler.swift,
+				VisionBoardDraftPersistence.swift,
+				VisionBoardEditor.swift,
+			);
+			target = F3ED8710300E9C1000EDB555 /* EpochClip */;
+		};
+		F3F040563012F82100874113 /* Exceptions for "EpochClip" folder in "EpochClip" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = F3ED8710300E9C1000EDB555 /* EpochClip */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		F378757A2FE62FB600DE847A /* Epoch */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F3F03E8C3012F32900874113 /* Exceptions for "Epoch" folder in "EpochClip" target */,
+			);
 			path = Epoch;
+			sourceTree = "<group>";
+		};
+		F3ED8712300E9C1000EDB555 /* EpochClip */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F3F040563012F82100874113 /* Exceptions for "EpochClip" folder in "EpochClip" target */,
+			);
+			path = EpochClip;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		F37875752FE62FB600DE847A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F3ED870E300E9C1000EDB555 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +112,7 @@
 			isa = PBXGroup;
 			children = (
 				F378757A2FE62FB600DE847A /* Epoch */,
+				F3ED8712300E9C1000EDB555 /* EpochClip */,
 				F37875792FE62FB600DE847A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +121,7 @@
 			isa = PBXGroup;
 			children = (
 				F37875782FE62FB600DE847A /* Epoch.app */,
+				F3ED8711300E9C1000EDB555 /* EpochClip.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -55,10 +136,12 @@
 				F37875742FE62FB600DE847A /* Sources */,
 				F37875752FE62FB600DE847A /* Frameworks */,
 				F37875762FE62FB600DE847A /* Resources */,
+				F3ED871E300E9C1100EDB555 /* Embed App Clips */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				F3ED871C300E9C1100EDB555 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				F378757A2FE62FB600DE847A /* Epoch */,
@@ -70,6 +153,29 @@
 			productReference = F37875782FE62FB600DE847A /* Epoch.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F3ED8710300E9C1000EDB555 /* EpochClip */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F3ED8722300E9C1100EDB555 /* Build configuration list for PBXNativeTarget "EpochClip" */;
+			buildPhases = (
+				F3ED870D300E9C1000EDB555 /* Sources */,
+				F3ED870E300E9C1000EDB555 /* Frameworks */,
+				F3ED870F300E9C1000EDB555 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F378757A2FE62FB600DE847A /* Epoch */,
+				F3ED8712300E9C1000EDB555 /* EpochClip */,
+			);
+			name = EpochClip;
+			packageProductDependencies = (
+			);
+			productName = EpochClip;
+			productReference = F3ED8711300E9C1000EDB555 /* EpochClip.app */;
+			productType = "com.apple.product-type.application.on-demand-install-capable";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -77,11 +183,14 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2650;
+				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2650;
 				TargetAttributes = {
 					F37875772FE62FB600DE847A = {
 						CreatedOnToolsVersion = 26.5;
+					};
+					F3ED8710300E9C1000EDB555 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -100,12 +209,20 @@
 			projectRoot = "";
 			targets = (
 				F37875772FE62FB600DE847A /* Epoch */,
+				F3ED8710300E9C1000EDB555 /* EpochClip */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		F37875762FE62FB600DE847A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F3ED870F300E9C1000EDB555 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +239,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F3ED870D300E9C1000EDB555 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F3ED871C300E9C1100EDB555 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F3ED8710300E9C1000EDB555 /* EpochClip */;
+			targetProxy = F3ED871B300E9C1100EDB555 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		F37875832FE62FB700DE847A /* Debug */ = {
@@ -251,11 +383,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Epoch/Epoch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = H3Q5HCVD3Z;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Epoch needs media access to add voice memos for capsules.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Epoch needs calendar access to add related events to capsules.";
@@ -274,7 +408,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anthonyqiu.Epoch;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anthonyqiu.epochapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -291,11 +425,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Epoch/Epoch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = H3Q5HCVD3Z;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Epoch needs media access to add voice memos for capsules.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Epoch needs calendar access to add related events to capsules.";
@@ -314,9 +450,95 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anthonyqiu.Epoch;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anthonyqiu.epochapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F3ED871F300E9C1100EDB555 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = EpochClip/EpochClip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H3Q5HCVD3Z;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EpochClip/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch needs camera access for immersive AR experience.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anthonyqiu.epochapp.Clip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F3ED8720300E9C1100EDB555 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = EpochClip/EpochClip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H3Q5HCVD3Z;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EpochClip/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch needs camera access for immersive AR experience.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anthonyqiu.epochapp.Clip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -343,6 +565,15 @@
 			buildConfigurations = (
 				F37875862FE62FB700DE847A /* Debug */,
 				F37875872FE62FB700DE847A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F3ED8722300E9C1100EDB555 /* Build configuration list for PBXNativeTarget "EpochClip" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F3ED871F300E9C1100EDB555 /* Debug */,
+				F3ED8720300E9C1100EDB555 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
