@@ -41,6 +41,9 @@ class TimeCapsule {
     var audioFileNames: [String]
     var videoFileNames: [String]
 
+    /// Public-database record name when this capsule has an active share link.
+    var sharedRecordName: String? = nil
+
     var coordinate: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
         return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
