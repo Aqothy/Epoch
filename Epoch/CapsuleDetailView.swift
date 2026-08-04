@@ -20,6 +20,10 @@ struct CapsuleDetailView: View {
     @State private var isPresentingARExperience = false
     @State private var bypassesUnlockRequirement = false
     @State private var shouldDismissAfterCancelledOpen = false
+    @State private var isPublishingShare = false
+    @State private var shareUploadProgress: Double = 0
+    @State private var isPresentingShareSheet = false
+    @State private var shareErrorMessage: String?
 
     init(capsule: TimeCapsule, launchAction: CapsuleDetailLaunchAction = .none) {
         self.capsule = capsule
@@ -57,6 +61,36 @@ struct CapsuleDetailView: View {
         }
         .navigationTitle(capsule.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Share capsule", systemImage: "square.and.arrow.up", action: shareCapsule)
+                    .foregroundStyle(EpochPalette.rose)
+                    .disabled(isPublishingShare)
+            }
+        }
+        .fullScreenCover(isPresented: $isPublishingShare) {
+            CapsuleShareProgressView(progress: shareUploadProgress)
+        }
+        .sheet(isPresented: $isPresentingShareSheet) {
+            if let recordName = capsule.sharedRecordName {
+                CapsuleShareSheet(
+                    capsule: capsule,
+                    shareURL: CapsuleShareService.shareURL(recordName: recordName),
+                    onStopSharing: stopSharing
+                )
+            }
+        }
+        .alert(
+            "Couldn't share capsule",
+            isPresented: Binding(
+                get: { shareErrorMessage != nil },
+                set: { if !$0 { shareErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(shareErrorMessage ?? "")
+        }
         .fullScreenCover(isPresented: $isPresentingARExperience) {
             CapsuleARExperienceView(
                 capsule: capsule,
@@ -91,6 +125,57 @@ struct CapsuleDetailView: View {
 
                 dismiss()
             }
+        }
+    }
+
+    private func shareCapsule() {
+        if capsule.sharedRecordName != nil {
+            isPresentingShareSheet = true
+            return
+        }
+
+        shareUploadProgress = 0
+        isPublishingShare = true
+        Task {
+            do {
+                let recordName = try await CapsuleShareService.publish(capsule) { progress in
+                    shareUploadProgress = progress
+                }
+                capsule.sharedRecordName = recordName
+                do {
+                    try modelContext.save()
+                } catch {
+                    capsule.sharedRecordName = nil
+                    try? await CapsuleShareService.revoke(recordName: recordName)
+                    throw error
+                }
+                isPublishingShare = false
+                // Let the progress cover finish dismissing before the sheet
+                // presents, or SwiftUI drops the second presentation.
+                try? await Task.sleep(for: .milliseconds(450))
+                isPresentingShareSheet = true
+            } catch {
+                isPublishingShare = false
+                shareErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func stopSharing() async -> Bool {
+        guard let recordName = capsule.sharedRecordName else { return true }
+        do {
+            try await CapsuleShareService.revoke(recordName: recordName)
+            capsule.sharedRecordName = nil
+            do {
+                try modelContext.save()
+                return true
+            } catch {
+                capsule.sharedRecordName = recordName
+                throw error
+            }
+        } catch {
+            shareErrorMessage = error.localizedDescription
+            return false
         }
     }
 
