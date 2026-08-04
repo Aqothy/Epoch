@@ -88,7 +88,7 @@ struct CreateCapsuleView: View {
     init(capsule: TimeCapsule? = nil) {
         editingCapsule = capsule
         _draft = State(
-            initialValue: capsule.map(CreateCapsuleDraft.init(capsule:)) ?? CreateCapsuleDraft())
+            initialValue: capsule.map { CreateCapsuleDraft(capsule: $0) } ?? CreateCapsuleDraft())
         _originalAudioURLs = State(initialValue: Set(capsule?.resolvedAudioURLs ?? []))
         _originalVideoURLs = State(initialValue: Set(capsule?.resolvedVideoURLs ?? []))
     }
