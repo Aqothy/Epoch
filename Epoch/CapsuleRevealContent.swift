@@ -129,7 +129,8 @@ private struct CapsuleMetaRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label.uppercased())
+            Text(label)
+                .textCase(.uppercase)
                 .font(.epochEyebrow)
                 .tracking(1.8)
                 .foregroundStyle(EpochPalette.cocoa)

@@ -20,7 +20,7 @@ struct EventPickerSheet: View {
         NavigationStack {
             List {
                 if isLoading {
-                    ProgressView("Loading events...")
+                    ProgressView("Loading events…")
                 } else if let statusMessage {
                     Text(statusMessage)
                         .foregroundStyle(.secondary)

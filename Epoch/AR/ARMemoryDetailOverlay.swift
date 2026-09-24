@@ -37,13 +37,15 @@ private struct ARMemoryDetailPanel: View {
 
                 Spacer(minLength: 12)
 
-                Button("Close", systemImage: "xmark", action: onDismiss)
-                    .labelStyle(.iconOnly)
-                    .font(.headline)
-                    .foregroundStyle(EpochPalette.cocoa)
-                    .padding(10)
-                    .background(EpochPalette.peach.opacity(0.35))
-                    .clipShape(.circle)
+                Button(action: onDismiss) {
+                    Label("Close", systemImage: "xmark")
+                        .labelStyle(.iconOnly)
+                        .font(.headline)
+                        .foregroundStyle(EpochPalette.cocoa)
+                        .padding(10)
+                        .background(EpochPalette.peach.opacity(0.35), in: .circle)
+                }
+                .buttonStyle(EpochPlainButtonStyle())
             }
 
             switch item.kind {

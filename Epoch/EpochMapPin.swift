@@ -6,7 +6,7 @@ struct EpochMapPin: View {
 
     var body: some View {
         Image(systemName: "mappin.circle.fill")
-            .font(.system(size: 34))
+            .font(.largeTitle)
             .foregroundStyle(.white, isSelected ? EpochPalette.rose : EpochPalette.coral)
             .shadow(color: EpochPalette.rose.opacity(0.4), radius: 6, y: 3)
     }

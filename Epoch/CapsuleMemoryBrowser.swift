@@ -327,6 +327,7 @@ private struct MemoryVoiceRow: View {
                 .labelStyle(.iconOnly)
                 .font(.headline)
                 .foregroundStyle(EpochPalette.rose)
+                .buttonStyle(EpochPlainButtonStyle())
             }
         }
         .padding(.vertical, 14)

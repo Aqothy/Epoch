@@ -171,7 +171,7 @@ struct EpochVideoPlayer: View {
                     }
                     .overlay {
                         Image(systemName: "video.fill")
-                            .font(.system(size: 28, weight: .bold))
+                            .font(.title.bold())
                             .foregroundStyle(.white.opacity(0.92))
                     }
                     .overlay(alignment: .topTrailing) {

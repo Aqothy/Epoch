@@ -782,7 +782,7 @@ private struct CapsuleARCameraView: UIViewRepresentable {
 
             isOpeningCapsule = true
             parent.onHoldProgressChanged(0)
-            parent.onStatusMessageChanged("Opening capsule...")
+            parent.onStatusMessageChanged("Opening capsule…")
             EpochHaptics.emphasis()
 
             if let lidPivotEntity {

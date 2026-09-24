@@ -10,7 +10,8 @@ struct SharedCapsuleUnavailableView: View {
                 .ignoresSafeArea()
             VStack(spacing: 14) {
                 Image(systemName: "shippingbox")
-                    .font(.system(size: 44))
+                    .font(.largeTitle)
+                    .imageScale(.large)
                     .foregroundStyle(EpochPalette.cocoa)
                 Text(message)
                     .font(.epochWhisper)
