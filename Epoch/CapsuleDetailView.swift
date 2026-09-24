@@ -21,9 +21,14 @@ struct CapsuleDetailView: View {
     @State private var bypassesUnlockRequirement = false
     @State private var shouldDismissAfterCancelledOpen = false
     @State private var isPublishingShare = false
+    @State private var publishTask: Task<Void, Never>?
     @State private var shareUploadProgress: Double = 0
     @State private var isPresentingShareSheet = false
-    @State private var shareErrorMessage: String?
+    /// Set when publishing succeeds so the share sheet presents only after
+    /// the progress cover has finished dismissing.
+    @State private var presentsShareSheetAfterPublishing = false
+    @State private var isShowingShareError = false
+    @State private var shareErrorMessage = ""
 
     init(capsule: TimeCapsule, launchAction: CapsuleDetailLaunchAction = .none) {
         self.capsule = capsule
@@ -69,7 +74,12 @@ struct CapsuleDetailView: View {
             }
         }
         .fullScreenCover(isPresented: $isPublishingShare) {
-            CapsuleShareProgressView(progress: shareUploadProgress)
+            if presentsShareSheetAfterPublishing {
+                presentsShareSheetAfterPublishing = false
+                isPresentingShareSheet = true
+            }
+        } content: {
+            CapsuleShareProgressView(progress: shareUploadProgress, onCancel: cancelPublishing)
         }
         .sheet(isPresented: $isPresentingShareSheet) {
             if let recordName = capsule.sharedRecordName {
@@ -80,16 +90,10 @@ struct CapsuleDetailView: View {
                 )
             }
         }
-        .alert(
-            "Couldn't share capsule",
-            isPresented: Binding(
-                get: { shareErrorMessage != nil },
-                set: { if !$0 { shareErrorMessage = nil } }
-            )
-        ) {
+        .alert("Couldn't share capsule", isPresented: $isShowingShareError) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(shareErrorMessage ?? "")
+            Text(shareErrorMessage)
         }
         .fullScreenCover(isPresented: $isPresentingARExperience) {
             CapsuleARExperienceView(
@@ -136,7 +140,7 @@ struct CapsuleDetailView: View {
 
         shareUploadProgress = 0
         isPublishingShare = true
-        Task {
+        publishTask = Task {
             do {
                 let recordName = try await CapsuleShareService.publish(capsule) { progress in
                     shareUploadProgress = progress
@@ -149,16 +153,19 @@ struct CapsuleDetailView: View {
                     try? await CapsuleShareService.revoke(recordName: recordName)
                     throw error
                 }
-                isPublishingShare = false
-                // Let the progress cover finish dismissing before the sheet
-                // presents, or SwiftUI drops the second presentation.
-                try? await Task.sleep(for: .milliseconds(450))
-                isPresentingShareSheet = true
+                presentsShareSheetAfterPublishing = true
             } catch {
-                isPublishingShare = false
-                shareErrorMessage = error.localizedDescription
+                if !CapsuleShareService.isCancellation(error) {
+                    presentShareError(error)
+                }
             }
+            publishTask = nil
+            isPublishingShare = false
         }
+    }
+
+    private func cancelPublishing() {
+        publishTask?.cancel()
     }
 
     private func stopSharing() async -> Bool {
@@ -174,9 +181,14 @@ struct CapsuleDetailView: View {
                 throw error
             }
         } catch {
-            shareErrorMessage = error.localizedDescription
+            presentShareError(error)
             return false
         }
+    }
+
+    private func presentShareError(_ error: any Error) {
+        shareErrorMessage = error.localizedDescription
+        isShowingShareError = true
     }
 
     private func beginPrimaryOpenExperience(force: Bool = false) {

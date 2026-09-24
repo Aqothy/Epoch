@@ -10,24 +10,19 @@ extension View {
 }
 
 private struct SharedCapsuleLinkHandler: ViewModifier {
-    private enum Presentation: Identifiable {
+    private enum Presentation {
         case loading
         case remote(TimeCapsule)
         case local(TimeCapsule)
         case failed(String)
-
-        var id: Int {
-            switch self {
-            case .loading: 0
-            case .remote: 1
-            case .local: 2
-            case .failed: 3
-            }
-        }
     }
 
     @Environment(\.modelContext) private var modelContext
-    @State private var presentation: Presentation?
+    // The cover's visibility and its content are tracked separately so moving
+    // from loading to loaded swaps the content in place instead of dismissing
+    // and re-presenting the cover.
+    @State private var isPresented = false
+    @State private var presentation: Presentation = .loading
     @State private var fetchTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
@@ -35,23 +30,23 @@ private struct SharedCapsuleLinkHandler: ViewModifier {
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 handle(activity.webpageURL)
             }
-            .fullScreenCover(item: $presentation) { presentation in
+            .fullScreenCover(isPresented: $isPresented, onDismiss: cleanUpAfterDismissal) {
                 NavigationStack {
                     Group {
                         switch presentation {
                         case .loading:
                             SharedCapsuleLoadingView()
-                        case .remote(let capsule):
-                            SharedCapsuleExperienceView(capsule: capsule)
-                        case .local(let capsule):
+                        case .remote(let capsule), .local(let capsule):
                             SharedCapsuleExperienceView(capsule: capsule)
                         case .failed(let message):
                             SharedCapsuleUnavailableView(message: message)
                         }
                     }
                     .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("Close", action: dismissPresentation)
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") {
+                                isPresented = false
+                            }
                             .foregroundStyle(EpochPalette.rose)
                         }
                     }
@@ -72,10 +67,12 @@ private struct SharedCapsuleLinkHandler: ViewModifier {
         descriptor.fetchLimit = 1
         if let localCapsule = try? modelContext.fetch(descriptor).first {
             presentation = .local(localCapsule)
+            isPresented = true
             return
         }
 
         presentation = .loading
+        isPresented = true
         fetchTask = Task {
             do {
                 let capsule = try await CapsuleShareService.fetchCapsule(recordName: recordName)
@@ -91,9 +88,9 @@ private struct SharedCapsuleLinkHandler: ViewModifier {
         }
     }
 
-    private func dismissPresentation() {
+    private func cleanUpAfterDismissal() {
         cancelFetchAndCleanUpRemoteCapsule()
-        presentation = nil
+        presentation = .loading
     }
 
     private func cancelFetchAndCleanUpRemoteCapsule() {

@@ -9,16 +9,13 @@ struct CapsuleShareSheet: View {
     let onStopSharing: () async -> Bool
 
     @State private var isRevoking = false
+    @State private var isConfirmingStopSharing = false
 
     var body: some View {
         VStack(spacing: 20) {
-            Capsule()
-                .fill(EpochPalette.cocoa.opacity(0.3))
-                .frame(width: 40, height: 5)
-                .padding(.top, 10)
-
             Image(systemName: "paperplane.circle.fill")
-                .font(.system(size: 44))
+                .font(.largeTitle)
+                .imageScale(.large)
                 .foregroundStyle(EpochPalette.rose)
 
             Text("This capsule has a share link")
@@ -37,10 +34,7 @@ struct CapsuleShareSheet: View {
                 .truncationMode(.middle)
                 .padding(10)
                 .frame(maxWidth: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: EpochMetrics.control)
-                        .fill(EpochPalette.cream)
-                )
+                .background(EpochPalette.cream, in: .rect(cornerRadius: EpochMetrics.control))
                 .textSelection(.enabled)
 
             ShareLink(item: shareURL) {
@@ -52,7 +46,9 @@ struct CapsuleShareSheet: View {
             .buttonStyle(.borderedProminent)
             .tint(EpochPalette.rose)
 
-            Button(role: .destructive, action: stopSharing) {
+            Button(role: .destructive) {
+                isConfirmingStopSharing = true
+            } label: {
                 if isRevoking {
                     ProgressView()
                         .frame(maxWidth: .infinity)
@@ -63,11 +59,22 @@ struct CapsuleShareSheet: View {
                 }
             }
             .disabled(isRevoking)
+            .confirmationDialog(
+                "Stop sharing this capsule?",
+                isPresented: $isConfirmingStopSharing,
+                titleVisibility: .visible
+            ) {
+                Button("Stop sharing", role: .destructive, action: stopSharing)
+            } message: {
+                Text("The link stops working for everyone you sent it to.")
+            }
 
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
+        .padding(.top, 28)
         .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
         .presentationBackground(EpochPalette.surface)
     }
 

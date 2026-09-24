@@ -68,13 +68,6 @@ struct SharedCapsuleExperienceView: View {
         .onDisappear {
             audioPlayback.stopPlayback()
         }
-        .onAppear {
-            if isARSupported {
-                isPresentingARExperience = true
-            } else if isDateUnlocked {
-                isRevealed = true
-            }
-        }
     }
 
     private func primaryAction() {

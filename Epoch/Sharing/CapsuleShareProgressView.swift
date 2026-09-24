@@ -3,6 +3,7 @@ import SwiftUI
 /// Full-screen progress shown while a capsule uploads to its share link.
 struct CapsuleShareProgressView: View {
     let progress: Double
+    let onCancel: () -> Void
 
     private var stageDescription: String {
         progress < 0.2 ? "Wrapping up your memories…" : "Sending your capsule skyward…"
@@ -41,6 +42,11 @@ struct CapsuleShareProgressView: View {
                     .foregroundStyle(EpochPalette.cocoa.opacity(0.7))
             }
             .padding(EpochMetrics.inset)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button("Cancel", role: .cancel, action: onCancel)
+                .buttonStyle(EpochSecondaryButtonStyle())
+                .padding(EpochMetrics.inset)
         }
     }
 }

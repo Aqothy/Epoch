@@ -146,6 +146,7 @@ actor CapsuleShareMediaProcessor {
         in directory: URL
     ) throws -> [CKAsset] {
         try imageDatas.enumerated().compactMap { index, data in
+            try Task.checkCancellation()
             guard let jpeg = downscaledJPEGData(from: data) else { return nil }
             let url = directory.appending(path: "\(name)-\(index).jpg")
             try jpeg.write(to: url)
@@ -176,11 +177,14 @@ actor CapsuleShareMediaProcessor {
     private func stageVideos(_ videoURLs: [URL], in directory: URL) async throws -> [CKAsset] {
         var assets: [CKAsset] = []
         for (index, sourceURL) in videoURLs.enumerated() {
+            try Task.checkCancellation()
             guard FileManager.default.fileExists(atPath: sourceURL.path) else { continue }
             let stagedURL = directory.appending(path: "video-\(index).mov")
             do {
                 try await exportVideo(from: sourceURL, to: stagedURL)
                 assets.append(CKAsset(fileURL: stagedURL))
+            } catch is CancellationError {
+                throw CancellationError()
             } catch {
                 // Transcoding is an optimization; use the original if it fails.
                 assets.append(CKAsset(fileURL: sourceURL))

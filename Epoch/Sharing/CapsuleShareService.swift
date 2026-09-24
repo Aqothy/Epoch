@@ -57,6 +57,12 @@ enum CapsuleShareService {
         return components.queryItems?.first { $0.name == "c" }?.value
     }
 
+    /// Whether a publish failure was the user cancelling rather than a real error.
+    static func isCancellation(_ error: any Error) -> Bool {
+        if error is CancellationError { return true }
+        return (error as? CKError)?.code == .operationCancelled
+    }
+
     /// Fraction of overall progress spent preparing media before upload begins.
     private static let mediaPreparationShare = 0.2
 
@@ -70,6 +76,7 @@ enum CapsuleShareService {
         let status = try await CKContainer(identifier: containerIdentifier).accountStatus()
         guard status == .available else { throw CapsuleShareError.notSignedIntoICloud }
 
+        try Task.checkCancellation()
         onProgress(0.02)
         let recordName = capsule.sharedRecordName ?? UUID().uuidString
         let (record, staging) = try await CapsuleShareCodec.makeRecord(
@@ -99,31 +106,37 @@ enum CapsuleShareService {
         }
 
         let capturedDatabase = database
-        try await withCheckedThrowingContinuation {
-            (continuation: CheckedContinuation<Void, any Error>) in
-            // The operation-level result can report success even when the
-            // record itself failed to save; per-record results are the truth.
-            // CloudKit invokes these callbacks serially, so the unsafe
-            // capture is not racy.
-            nonisolated(unsafe) var recordSaveError: (any Error)?
-            operation.perRecordSaveBlock = { _, result in
-                if case .failure(let error) = result {
-                    recordSaveError = error
-                }
-            }
-            operation.modifyRecordsResultBlock = { result in
-                switch result {
-                case .success:
-                    if let recordSaveError {
-                        continuation.resume(throwing: recordSaveError)
-                    } else {
-                        continuation.resume()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, any Error>) in
+                // The operation-level result can report success even when the
+                // record itself failed to save; per-record results are the truth.
+                // CloudKit invokes these callbacks serially, so the unsafe
+                // capture is not racy.
+                nonisolated(unsafe) var recordSaveError: (any Error)?
+                operation.perRecordSaveBlock = { _, result in
+                    if case .failure(let error) = result {
+                        recordSaveError = error
                     }
-                case .failure(let error):
-                    continuation.resume(throwing: error)
                 }
+                operation.modifyRecordsResultBlock = { result in
+                    switch result {
+                    case .success:
+                        if let recordSaveError {
+                            continuation.resume(throwing: recordSaveError)
+                        } else {
+                            continuation.resume()
+                        }
+                    case .failure(let error):
+                        continuation.resume(throwing: error)
+                    }
+                }
+                capturedDatabase.add(operation)
             }
-            capturedDatabase.add(operation)
+        } onCancel: {
+            // CloudKit finishes a cancelled operation with `.operationCancelled`,
+            // which resumes the continuation above.
+            operation.cancel()
         }
     }
 
