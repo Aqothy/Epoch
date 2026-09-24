@@ -38,6 +38,13 @@ enum CapsuleMediaStorage {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// Deletes every stored audio and video file.
+    static func removeAllFiles() {
+        for kind in [CapsuleMediaKind.audio, .video] {
+            try? FileManager.default.removeItem(at: directoryURL(for: kind))
+        }
+    }
+
     static func persistImportedFile(
         from sourceURL: URL,
         kind: CapsuleMediaKind,
