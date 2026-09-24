@@ -41,16 +41,14 @@ extension TimeCapsule {
 private struct TemporalVeilModifier: ViewModifier {
     let progress: Double
 
+    // At full progress both effects are no-ops, so one branch keeps the
+    // view's identity stable as the capsule finishes developing.
     func body(content: Content) -> some View {
-        if progress >= 1 {
-            content
-        } else {
-            content
-                .saturation(0.25 + 0.75 * progress)
-                .overlay {
-                    EpochPalette.cream.opacity((1 - progress) * 0.8)
-                }
-        }
+        content
+            .saturation(0.25 + 0.75 * progress)
+            .overlay {
+                EpochPalette.cream.opacity((1 - progress) * 0.8)
+            }
     }
 }
 

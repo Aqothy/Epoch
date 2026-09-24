@@ -124,7 +124,10 @@ private struct CapsuleLibraryView: View {
 
                 ScrollView {
                     LazyVStack(spacing: 36) {
-                        LibraryHeader(sealedCount: unopenedCapsules.count)
+                        LibraryHeader(
+                            sealedCount: unopenedCapsules.count,
+                            hasSavedCapsules: !savedCapsules.isEmpty
+                        )
 
                         if capsules.isEmpty {
                             CapsuleEmptyState(onCreateCapsule: onCreateCapsule)
@@ -217,6 +220,8 @@ private struct CapsuleLibraryView: View {
 
 private struct LibraryHeader: View {
     let sealedCount: Int
+    /// Before anything is sealed, the empty states below speak for the library.
+    let hasSavedCapsules: Bool
 
     private var summary: String {
         switch sealedCount {
@@ -234,10 +239,12 @@ private struct LibraryHeader: View {
                 .font(.epochDisplay(.largeTitle))
                 .foregroundStyle(EpochPalette.ink)
 
-            Text(summary)
-                .font(.epochWhisper)
-                .foregroundStyle(EpochPalette.cocoa)
-                .multilineTextAlignment(.center)
+            if hasSavedCapsules {
+                Text(summary)
+                    .font(.epochWhisper)
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -285,17 +292,11 @@ private struct NextCapsuleHero: View {
 
 private struct CapsuleCoverPlate: View {
     let capsule: TimeCapsule
-    @State private var coverImage: UIImage?
-
-    init(capsule: TimeCapsule) {
-        self.capsule = capsule
-        _coverImage = State(initialValue: capsule.coverImageData.flatMap(UIImage.init(data:)))
-    }
 
     var body: some View {
         Color.clear
             .overlay {
-                if let coverImage {
+                if let coverImage = capsule.coverImage {
                     Image(uiImage: coverImage)
                         .resizable()
                         .scaledToFill()
@@ -310,9 +311,6 @@ private struct CapsuleCoverPlate: View {
                                 .accessibilityHidden(true)
                         }
                 }
-            }
-            .onChange(of: capsule.coverImageData) { _, newValue in
-                coverImage = newValue.flatMap(UIImage.init(data:))
             }
     }
 }
@@ -598,16 +596,10 @@ private struct CapsuleDraftCard: View {
 
 private struct CapsuleDraftThumbnail: View {
     let capsule: TimeCapsule
-    @State private var coverImage: UIImage?
-
-    init(capsule: TimeCapsule) {
-        self.capsule = capsule
-        _coverImage = State(initialValue: capsule.coverImageData.flatMap(UIImage.init(data:)))
-    }
 
     var body: some View {
         Group {
-            if let coverImage {
+            if let coverImage = capsule.coverImage {
                 Image(uiImage: coverImage)
                     .resizable()
                     .scaledToFill()
@@ -619,9 +611,6 @@ private struct CapsuleDraftThumbnail: View {
                             .opacity(0.9)
                     }
             }
-        }
-        .onChange(of: capsule.coverImageData) { _, newValue in
-            coverImage = newValue.flatMap(UIImage.init(data:))
         }
     }
 }
@@ -700,7 +689,7 @@ private struct CapsuleNoSavedCapsulesState: View {
 #Preview("Library") {
     let container = try! ModelContainer(
         for: TimeCapsule.self,
-        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
     )
 
     let calendar = Calendar.autoupdatingCurrent

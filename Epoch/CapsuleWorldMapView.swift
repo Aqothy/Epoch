@@ -39,15 +39,14 @@ struct CapsuleWorldMapView: View {
             }
     }
 
-    private var buriedCapsuleCoordinates: [CLLocationCoordinate2D] {
-        buriedCapsuleGroups.map(\.coordinate)
-    }
-
     var body: some View {
+        // Grouping walks every capsule, so do it once per update.
+        let groups = buriedCapsuleGroups
+
         NavigationStack {
             ZStack {
                 Map(position: $cameraPosition) {
-                    ForEach(buriedCapsuleGroups) { group in
+                    ForEach(groups) { group in
                         Annotation(group.pinTitle, coordinate: group.coordinate, anchor: .bottom) {
                             Button {
                                 selectedLocationGroup =
@@ -64,20 +63,20 @@ struct CapsuleWorldMapView: View {
                     }
                 }
 
-                if buriedCapsuleGroups.isEmpty {
+                if groups.isEmpty {
                     BuriedCapsulesEmptyState()
                         .padding()
                 }
             }
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
-            .task(id: buriedCapsuleGroups.map(\.id)) {
-                updateCameraPosition()
+            .task(id: groups.map(\.id)) {
+                cameraPosition = groups.map(\.coordinate).cameraPosition
             }
             .safeAreaInset(edge: .top) {
                 CapsuleMapSummaryCard(
-                    buriedCount: buriedCapsules.count,
-                    locationCount: buriedCapsuleGroups.count
+                    buriedCount: groups.reduce(0) { $0 + $1.capsules.count },
+                    locationCount: groups.count
                 )
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -125,17 +124,29 @@ struct CapsuleWorldMapView: View {
         lockedCapsulePendingConfirmation = nil
         selectedCapsuleTarget = CapsuleSheetTarget(capsule: capsule, launchAction: launchAction)
     }
-
-    private func updateCameraPosition() {
-        cameraPosition = buriedCapsuleCoordinates.cameraPosition
-    }
 }
 
 private struct BuriedCapsulesEmptyState: View {
     var body: some View {
         VStack(spacing: 16) {
-            moleArtwork
-            copyBlock
+            Image("Mole")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 168, height: 168)
+                .shadow(color: Color.black.opacity(0.08), radius: 16, y: 8)
+
+            VStack(spacing: 10) {
+                Text("No capsules planted yet")
+                    .font(.epochTitle)
+                    .foregroundStyle(EpochPalette.ink)
+                    .multilineTextAlignment(.center)
+
+                Text("Seal a capsule and it will drop its pin right here.")
+                    .font(.epochBody)
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, 30)
         .padding(.vertical, 32)
@@ -143,31 +154,6 @@ private struct BuriedCapsulesEmptyState: View {
         .background(EpochCardSurface())
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
-    }
-
-    private var moleArtwork: some View {
-        Image("Mole")
-            .resizable()
-            .scaledToFit()
-            .frame(width: 168, height: 168)
-            .shadow(color: Color.black.opacity(0.08), radius: 16, y: 8)
-    }
-
-    private var copyBlock: some View {
-        VStack(spacing: 10) {
-            Text("No capsules planted yet")
-                .font(.epochTitle)
-                .foregroundStyle(EpochPalette.ink)
-                .multilineTextAlignment(.center)
-
-            Text(
-                "Seal a capsule and it will drop its pin right here."
-            )
-            .font(.epochBody)
-            .foregroundStyle(EpochPalette.cocoa)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
 
@@ -328,18 +314,15 @@ private struct CapsuleMapSelectionPanel: View {
                 Spacer(minLength: 8)
 
                 Button(action: onClose) {
-                    Image(systemName: "xmark")
+                    Label("Close map preview", systemImage: "xmark")
+                        .labelStyle(.iconOnly)
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(.secondary)
                         .padding(10)
-                        .background(Color.secondary.opacity(0.12))
-                        .clipShape(Circle())
+                        .background(Color.secondary.opacity(0.12), in: .circle)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close map preview")
+                .buttonStyle(EpochPlainButtonStyle())
             }
-
-            CapsuleMapOfflinePreview(group: group)
 
             ScrollView {
                 VStack(spacing: 10) {
@@ -362,55 +345,6 @@ private struct CapsuleMapSelectionPanel: View {
                 .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.08), radius: 20, y: 8)
-    }
-}
-
-private struct CapsuleMapOfflinePreview: View {
-    let group: BuriedCapsuleGroup
-
-    var body: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.clear)
-                    .overlay {
-                        EpochCoralMeshFill()
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
-                    .frame(width: 108, height: 108)
-
-                Image(systemName: "location.fill")
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Pinned location")
-                    .font(.headline)
-                    .foregroundStyle(EpochPalette.ink)
-
-                Text(group.locationSummary)
-                    .font(.subheadline)
-                    .foregroundStyle(EpochPalette.cocoa)
-                    .lineLimit(3)
-
-                Label(
-                    group.capsules.count == 1
-                        ? "1 capsule pinned here" : "\(group.capsules.count) capsules pinned here",
-                    systemImage: "shippingbox.fill"
-                )
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(EpochPalette.rose)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180, alignment: .leading)
-        .padding(.horizontal, 18)
-        .background(
-            EpochPaperMeshFill()
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -491,16 +425,9 @@ private struct CapsuleMapSelectionRow: View {
 private struct CapsuleMapRowThumbnail: View {
     let capsule: TimeCapsule
 
-    @State private var coverImage: UIImage?
-
-    init(capsule: TimeCapsule) {
-        self.capsule = capsule
-        _coverImage = State(initialValue: capsule.coverImageData.flatMap(UIImage.init(data:)))
-    }
-
     var body: some View {
         Group {
-            if let coverImage {
+            if let coverImage = capsule.coverImage {
                 Image(uiImage: coverImage)
                     .resizable()
                     .scaledToFill()
@@ -525,15 +452,13 @@ private struct CapsuleMapRowThumbnail: View {
         .overlay(alignment: .topTrailing) {
             if capsule.isSealed {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(.caption2.bold())
+                    .imageScale(.small)
                     .foregroundStyle(EpochPalette.cocoa)
                     .padding(4)
                     .background(Color.white, in: Circle())
                     .offset(x: 4, y: -4)
             }
-        }
-        .onChange(of: capsule.coverImageData) { _, newValue in
-            coverImage = newValue.flatMap(UIImage.init(data:))
         }
     }
 }
@@ -549,5 +474,5 @@ private struct CapsuleMapRowThumbnail: View {
     )
 
     return CapsuleWorldMapView(capsules: [buried])
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
 }
