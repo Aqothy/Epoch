@@ -59,7 +59,7 @@ struct CreateCapsuleView: View {
 
     @State private var audioRecorder: AVAudioRecorder?
     @State private var currentRecordingURL: URL?
-    @State private var isRecording = false
+    @State private var recordingStartDate: Date?
     @State private var isImportingVoiceMemo = false
     @State private var presentedAlert: CreateCapsuleAlert?
     @State private var presentedSheet: CreateCapsuleSheet?
@@ -97,21 +97,25 @@ struct CreateCapsuleView: View {
         _originalVideoURLs = State(initialValue: Set(capsule?.resolvedVideoURLs ?? []))
     }
 
+    private var isRecording: Bool {
+        recordingStartDate != nil
+    }
+
     private var isProcessingMedia: Bool {
         isProcessingPolaroids || isProcessingSticker || isProcessingVideos
     }
 
     private var mediaProcessingMessage: String {
         if isProcessingPolaroids {
-            return "Preparing photos..."
+            return "Preparing photos…"
         }
         if isProcessingSticker {
-            return "Preparing stickers..."
+            return "Preparing stickers…"
         }
         if isProcessingVideos {
-            return "Importing videos..."
+            return "Importing videos…"
         }
-        return "Processing media..."
+        return "Processing media…"
     }
 
     private var canSealCapsule: Bool {
@@ -154,8 +158,66 @@ struct CreateCapsuleView: View {
                     .ignoresSafeArea()
 
                 ScrollView {
-                    stepContent
-                        .frame(maxWidth: .infinity)
+                    Group {
+                        switch step {
+                        case .words:
+                            ComposerWordsStep(
+                                title: $draft.title,
+                                description: $draft.capsuleDescription,
+                                notes: $draft.notes,
+                                focusedField: $focusedField
+                            )
+                        case .memories:
+                            ComposerMemoriesStep(
+                                polaroidItems: $polaroidItems,
+                                stickerItems: $stickerItems,
+                                videoItems: $videoItems,
+                                polaroids: $draft.polaroids,
+                                focusedField: $focusedField,
+                                coverImage: draft.visionBoard.coverPreviewImage,
+                                hasVisionBoard: draft.visionBoard.hasContent,
+                                stickers: draft.stickers,
+                                videos: draft.videoMemories,
+                                onEditCover: { isPresentingCoverEditor = true },
+                                onRemoveCover: { draft.visionBoard = VisionBoardDraft() },
+                                onPreviewVideo: { previewedVideo = $0 },
+                                onRemovePolaroid: removePolaroid,
+                                onRemoveSticker: removeSticker,
+                                onRemoveVideo: removeVideo
+                            )
+                        case .voice:
+                            ComposerVoiceStep(
+                                recordingStartDate: recordingStartDate,
+                                recordedAudioURLs: draft.recordedAudioURLs,
+                                activeAudioURL: audioPlayback.activeURL,
+                                isAudioPlaying: audioPlayback.isPlaying,
+                                onImportAudio: { isImportingVoiceMemo = true },
+                                onToggleRecording: toggleRecording,
+                                onTogglePlayback: { url in
+                                    audioPlayback.togglePlayback(for: url)
+                                },
+                                onDeleteAudio: deleteAudio
+                            )
+                        case .moment:
+                            ComposerMomentStep(
+                                unlockDate: $draft.unlockDate,
+                                selectedEventSummary: draft.selectedEventSummary,
+                                isRequestingLocation: locationManager.isRequestingLocation,
+                                isCustomLocation: draft.isCustomLocation,
+                                locationSummary: draft.burialLocationSummary,
+                                locationErrorMessage: locationManager.errorMessage,
+                                onPickEvent: { presentedSheet = .eventPicker },
+                                onChooseLocation: { presentedSheet = .locationPicker },
+                                onRefreshLocation: refreshBurialLocation
+                            )
+                        case .seal:
+                            ComposerSealStep(
+                                draft: draft,
+                                sealHint: canSealCapsule ? nil : sealHint
+                            )
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .scrollIndicators(.hidden)
                 .simultaneousGesture(
@@ -281,13 +343,6 @@ struct CreateCapsuleView: View {
             ) { result in
                 handleVoiceMemoImport(result)
             }
-            .onAppear {
-                guard !hasRequestedInitialLocation else { return }
-                hasRequestedInitialLocation = true
-                if !draft.hasCapturedBurialLocation {
-                    refreshBurialLocation()
-                }
-            }
             .task {
                 await loadStoredDraftVideosIfNeeded()
             }
@@ -308,6 +363,7 @@ struct CreateCapsuleView: View {
                 }
             }
             .onChange(of: videoItems) { _, newItems in
+                guard !newItems.isEmpty else { return }
                 let token = UUID()
                 videoSelectionToken = token
                 Task {
@@ -346,86 +402,34 @@ struct CreateCapsuleView: View {
         }
     }
 
-    @ViewBuilder
-    private var stepContent: some View {
-        switch step {
-        case .words:
-            ComposerWordsStep(
-                title: $draft.title,
-                description: $draft.capsuleDescription,
-                notes: $draft.notes,
-                focusedField: $focusedField
-            )
-        case .memories:
-            ComposerMemoriesStep(
-                polaroidItems: $polaroidItems,
-                stickerItems: $stickerItems,
-                videoItems: $videoItems,
-                polaroids: $draft.polaroids,
-                focusedField: $focusedField,
-                coverImage: draft.visionBoard.coverPreviewImage,
-                hasVisionBoard: draft.visionBoard.hasContent,
-                stickers: draft.stickers,
-                videos: draft.videoMemories,
-                onEditCover: { isPresentingCoverEditor = true },
-                onRemoveCover: {
-                    EpochHaptics.tap()
-                    draft.visionBoard = VisionBoardDraft()
-                },
-                onPreviewVideo: { previewedVideo = $0 },
-                onRemovePolaroid: removePolaroid,
-                onRemoveSticker: removeSticker,
-                onRemoveVideo: removeVideo
-            )
-        case .voice:
-            ComposerVoiceStep(
-                isRecording: isRecording,
-                recordedAudioURLs: draft.recordedAudioURLs,
-                activeAudioURL: audioPlayback.activeURL,
-                isAudioPlaying: audioPlayback.isPlaying,
-                onImportAudio: { isImportingVoiceMemo = true },
-                onToggleRecording: toggleRecording,
-                onTogglePlayback: { url in
-                    audioPlayback.togglePlayback(for: url)
-                },
-                onDeleteAudio: deleteAudio
-            )
-        case .moment:
-            ComposerMomentStep(
-                unlockDate: $draft.unlockDate,
-                selectedEventSummary: draft.selectedEventSummary,
-                isRequestingLocation: locationManager.isRequestingLocation,
-                isCustomLocation: draft.isCustomLocation,
-                locationSummary: draft.burialLocationSummary,
-                locationErrorMessage: locationManager.errorMessage,
-                onPickEvent: { presentedSheet = .eventPicker },
-                onChooseLocation: { presentedSheet = .locationPicker },
-                onRefreshLocation: refreshBurialLocation
-            )
-        case .seal:
-            ComposerSealStep(
-                draft: draft,
-                sealHint: canSealCapsule ? nil : sealHint
-            )
-        }
-    }
-
     private func goToNextStep() {
         guard let next = step.next else { return }
         if step == .words, draft.trimmedTitle.isEmpty { return }
-        focusedField = nil
-        EpochHaptics.tap()
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
-            step = next
-        }
+        move(to: next)
     }
 
     private func goToPreviousStep() {
         guard let previous = step.previous else { return }
+        move(to: previous)
+    }
+
+    private func move(to newStep: ComposerStep) {
         focusedField = nil
+        // Leaving the voice step keeps what was recorded so far.
+        if isRecording {
+            stopRecording()
+        }
         EpochHaptics.tap()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
-            step = previous
+            step = newStep
+        }
+
+        // Ask for location only once the user reaches the step that needs it.
+        if newStep == .moment, !hasRequestedInitialLocation {
+            hasRequestedInitialLocation = true
+            if !draft.hasCapturedBurialLocation {
+                refreshBurialLocation()
+            }
         }
     }
 
@@ -544,9 +548,6 @@ struct CreateCapsuleView: View {
         guard let index = draft.videoMemories.firstIndex(where: { $0.id == id }) else { return }
 
         let video = draft.videoMemories.remove(at: index)
-        if videoItems.indices.contains(index) {
-            videoItems.remove(at: index)
-        }
         markMediaForDeletion(video.url, originalURLs: originalVideoURLs)
     }
 
@@ -580,7 +581,7 @@ struct CreateCapsuleView: View {
             let url = audioRecordingURL()
             audioRecorder = try await Self.makeStartedRecorder(at: url)
             currentRecordingURL = url
-            isRecording = true
+            recordingStartDate = .now
             EpochHaptics.emphasis()
         } catch {
             AudioSessionCoordinator.deactivate()
@@ -608,7 +609,7 @@ struct CreateCapsuleView: View {
     private func stopRecording() {
         audioRecorder?.stop()
         audioRecorder = nil
-        isRecording = false
+        recordingStartDate = nil
         AudioSessionCoordinator.deactivate()
 
         if let currentRecordingURL {
@@ -652,7 +653,7 @@ struct CreateCapsuleView: View {
         if let audioRecorder {
             audioRecorder.stop()
             self.audioRecorder = nil
-            isRecording = false
+            recordingStartDate = nil
             AudioSessionCoordinator.deactivate()
         }
 
@@ -776,8 +777,6 @@ struct CreateCapsuleView: View {
             }
         }
 
-        guard !items.isEmpty else { return }
-
         var seenPickerIdentifiers = Set(draft.videoMemories.compactMap(\.pickerIdentifier))
         var processed: [DraftVideoMemory] = []
         let cleanupAbandonedImports = {
@@ -849,10 +848,10 @@ struct CreateCapsuleView: View {
         .modelContainer(
             try! ModelContainer(
                 for: TimeCapsule.self,
-                configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+                configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
             )
         )
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
 }
 
 #Preview("Seal ceremony") {
@@ -867,5 +866,5 @@ struct CreateCapsuleView: View {
         }(),
         startDate: Date().addingTimeInterval(-1.1)
     )
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(.light)
 }

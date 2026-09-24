@@ -19,6 +19,8 @@ enum EpochMetrics {
     static let control: CGFloat = 16
     static let inset: CGFloat = 22
     static let coverAspectRatio: CGFloat = 4 / 3
+    /// Apple's minimum comfortable hit area for a control.
+    static let minimumTapTarget: CGFloat = 44
 }
 
 extension Font {
@@ -48,7 +50,8 @@ struct EpochEyebrow: View {
     }
 
     var body: some View {
-        Text(text.uppercased())
+        Text(text)
+            .textCase(.uppercase)
             .font(.epochEyebrow)
             .tracking(2.4)
             .foregroundStyle(tint)
@@ -239,6 +242,17 @@ struct EpochSecondaryButtonStyle: ButtonStyle {
             }
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.8), value: configuration.isPressed)
+    }
+}
+
+/// A plain, chrome-free button (small icons, text links) whose hit area is
+/// still at least the minimum tap target.
+struct EpochPlainButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: EpochMetrics.minimumTapTarget, minHeight: EpochMetrics.minimumTapTarget)
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 

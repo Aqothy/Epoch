@@ -87,18 +87,25 @@ struct ComposerWordsStep: View {
         ComposerStepScaffold(step: .words) {
             VStack(alignment: .leading, spacing: 34) {
                 VStack(alignment: .leading, spacing: 10) {
-                    TextField("Name this capsule", text: $title)
-                        .font(.epochDisplay(.title2))
-                        .foregroundStyle(EpochPalette.ink)
-                        .focused($focusedField, equals: .title)
+                    TextField(
+                        "Title",
+                        text: $title,
+                        prompt: Text("Name this capsule").foregroundStyle(EpochPalette.cocoa)
+                    )
+                    .font(.epochDisplay(.title2))
+                    .foregroundStyle(EpochPalette.ink)
+                    .focused($focusedField, equals: .title)
 
                     HairlineField(isFocused: focusedField == .title)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
                     TextField(
-                        "Why does this moment matter?",
-                        text: $description, axis: .vertical
+                        "Description",
+                        text: $description,
+                        prompt: Text("Why does this moment matter?")
+                            .foregroundStyle(EpochPalette.cocoa),
+                        axis: .vertical
                     )
                     .font(.epochBody)
                     .foregroundStyle(EpochPalette.ink)
@@ -143,7 +150,6 @@ struct ComposerWordsStep: View {
 
     private func removeNote(id: UUID) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
-        EpochHaptics.tap()
         notes.remove(at: index)
     }
 }
@@ -158,24 +164,26 @@ private struct ComposerNoteCard: View {
 
     var body: some View {
         StickyNoteCard(tint: tint) {
-            VStack(alignment: .leading, spacing: 6) {
-                if canRemove {
-                    HStack {
-                        Spacer()
-                        Button("Remove note", systemImage: "xmark", action: onRemove)
-                            .labelStyle(.iconOnly)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(EpochPalette.cocoa)
-                            .buttonStyle(.plain)
-                    }
-                }
-
-                TextEditor(text: $text)
-                    .font(.system(.body, design: .serif))
-                    .foregroundStyle(EpochPalette.ink)
-                    .scrollContentBackground(.hidden)
-                    .frame(minHeight: 110)
-                    .focused($focusedField, equals: field)
+            TextField(
+                "Note",
+                text: $text,
+                prompt: Text("Write something for future you…")
+                    .foregroundStyle(EpochPalette.cocoa),
+                axis: .vertical
+            )
+            .font(.system(.body, design: .serif))
+            .foregroundStyle(EpochPalette.ink)
+            .lineLimit(5...)
+            .focused($focusedField, equals: field)
+        }
+        .overlay(alignment: .topTrailing) {
+            if canRemove {
+                // Centered on the card's corner, clear of the text.
+                ComposerRemoveBadge(title: "Remove note", onRemove: onRemove)
+                    .offset(
+                        x: EpochMetrics.minimumTapTarget / 2,
+                        y: -EpochMetrics.minimumTapTarget / 2
+                    )
             }
         }
     }
@@ -261,21 +269,7 @@ private struct ComposerCoverSection: View {
                 .accessibilityLabel(hasVisionBoard ? "Edit cover" : "Design a cover")
 
                 if hasVisionBoard {
-                    Button("Remove cover", systemImage: "xmark") {
-                        EpochHaptics.tap()
-                        onRemoveCover()
-                    }
-                    .labelStyle(.iconOnly)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(EpochPalette.cocoa)
-                    .frame(width: 32, height: 32)
-                    .background(.white.opacity(0.95), in: .circle)
-                    .overlay {
-                        Circle().strokeBorder(EpochPalette.peach.opacity(0.5), lineWidth: 1)
-                    }
-                    .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-                    .buttonStyle(.plain)
-                    .padding(10)
+                    ComposerRemoveBadge(title: "Remove cover", onRemove: onRemoveCover)
                 }
             }
         }
@@ -381,10 +375,15 @@ private struct ComposerPhotoStrip: View {
                                 }
                             }
 
-                            TextField("Add a caption…", text: $polaroid.caption, axis: .vertical)
-                                .font(.system(.footnote, design: .serif).italic())
-                                .foregroundStyle(EpochPalette.ink)
-                                .focused($focusedField, equals: .polaroidCaption(polaroid.id))
+                            TextField(
+                                "Caption",
+                                text: $polaroid.caption,
+                                prompt: Text("Add a caption…").foregroundStyle(EpochPalette.cocoa),
+                                axis: .vertical
+                            )
+                            .font(.system(.footnote, design: .serif).italic())
+                            .foregroundStyle(EpochPalette.ink)
+                            .focused($focusedField, equals: .polaroidCaption(polaroid.id))
 
                             HairlineField(
                                 isFocused: focusedField == .polaroidCaption(polaroid.id))
@@ -493,30 +492,32 @@ private struct ComposerStickerGrid: View {
 }
 
 private struct ComposerRemoveBadge: View {
+    var title: LocalizedStringKey = "Remove"
     let onRemove: () -> Void
 
     var body: some View {
-        Button("Remove", systemImage: "xmark") {
+        Button {
             EpochHaptics.tap()
             onRemove()
+        } label: {
+            Label(title, systemImage: "xmark")
+                .labelStyle(.iconOnly)
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(EpochPalette.cocoa)
+                .padding(8)
+                .background(.white.opacity(0.95), in: .circle)
+                .overlay {
+                    Circle().strokeBorder(EpochPalette.peach.opacity(0.5), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
         }
-        .labelStyle(.iconOnly)
-        .font(.caption2.weight(.bold))
-        .foregroundStyle(EpochPalette.cocoa)
-        .frame(width: 26, height: 26)
-        .background(.white.opacity(0.95), in: .circle)
-        .overlay {
-            Circle().strokeBorder(EpochPalette.peach.opacity(0.5), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-        .buttonStyle(.plain)
-        .padding(7)
+        .buttonStyle(EpochPlainButtonStyle())
     }
 }
 
 
 struct ComposerVoiceStep: View {
-    let isRecording: Bool
+    let recordingStartDate: Date?
     let recordedAudioURLs: [URL]
     let activeAudioURL: URL?
     let isAudioPlaying: Bool
@@ -525,11 +526,22 @@ struct ComposerVoiceStep: View {
     let onTogglePlayback: (URL) -> Void
     let onDeleteAudio: (URL) -> Void
 
+    private var isRecording: Bool {
+        recordingStartDate != nil
+    }
+
     var body: some View {
         ComposerStepScaffold(step: .voice) {
             VStack(alignment: .leading, spacing: 34) {
                 VStack(spacing: 20) {
                     RecordButton(isRecording: isRecording, onToggle: onToggleRecording)
+
+                    if let recordingStartDate {
+                        Text(recordingStartDate, style: .timer)
+                            .font(.epochHeadline)
+                            .monospacedDigit()
+                            .foregroundStyle(EpochPalette.rose)
+                    }
 
                     Text(
                         isRecording
@@ -544,10 +556,11 @@ struct ComposerVoiceStep: View {
                         EpochHaptics.tap()
                         onImportAudio()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(EpochPlainButtonStyle())
                     .font(.epochFootnote)
                     .foregroundStyle(EpochPalette.cocoa)
                     .underline()
+                    .disabled(isRecording)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -614,7 +627,8 @@ private struct ComposerMemoRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Button(action: onTogglePlayback) {
-                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                Label(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill")
+                    .labelStyle(.iconOnly)
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(isPlaying ? .white : EpochPalette.rose)
                     .frame(width: 38, height: 38)
@@ -626,7 +640,7 @@ private struct ComposerMemoRow: View {
                         Circle().strokeBorder(EpochPalette.rose.opacity(0.5), lineWidth: 1)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(EpochPlainButtonStyle())
 
             Text(title)
                 .font(.epochSubheadline)
@@ -634,14 +648,14 @@ private struct ComposerMemoRow: View {
 
             Spacer()
 
-            Button("Delete", systemImage: "xmark", action: onDelete)
+            Button("Delete \(title)", systemImage: "xmark", action: onDelete)
                 .labelStyle(.iconOnly)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(EpochPalette.cocoa)
-                .buttonStyle(.plain)
+                .buttonStyle(EpochPlainButtonStyle())
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(
             EpochPalette.cream.opacity(0.8),
             in: .rect(cornerRadius: EpochMetrics.tile)
@@ -909,7 +923,7 @@ private struct ComposerLocationRow: View {
             .labelStyle(.iconOnly)
             .font(.footnote.weight(.semibold))
             .foregroundStyle(EpochPalette.rose)
-            .buttonStyle(.plain)
+            .buttonStyle(EpochPlainButtonStyle())
         }
         .padding(16)
         .background(
@@ -1014,7 +1028,8 @@ private struct SealMetaLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label.uppercased())
+            Text(label)
+                .textCase(.uppercase)
                 .font(.epochEyebrow)
                 .tracking(1.8)
                 .foregroundStyle(EpochPalette.cocoa)
@@ -1080,15 +1095,7 @@ struct ComposerFooter: View {
         .padding(.horizontal, 20)
         .padding(.top, 12)
         .padding(.bottom, 16)
-        .background(
-            Color.white.opacity(0.94)
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(EpochPalette.peach.opacity(0.3))
-                        .frame(height: 1)
-                }
-                .ignoresSafeArea(edges: .bottom)
-        )
+        .background(.bar)
     }
 }
 
@@ -1171,7 +1178,7 @@ struct SealCeremonyView: View {
             )
         }
     }
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(.light)
 }
 
 #Preview("Memories step") {
