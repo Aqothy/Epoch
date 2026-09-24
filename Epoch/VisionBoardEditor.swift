@@ -175,11 +175,11 @@ struct VisionBoardEditorView: View {
     private var progressLabel: String {
         switch (isLoadingBasePhoto, isLoadingPhotos, isLoadingSticker) {
         case (_, _, true):
-            "Extracting sticker..."
+            "Extracting sticker…"
         case (_, true, _):
-            "Adding images..."
+            "Adding images…"
         default:
-            "Loading base photo..."
+            "Loading base photo…"
         }
     }
 
@@ -197,7 +197,33 @@ struct VisionBoardEditorView: View {
                 VStack(spacing: 0) {
                     VisionBoardEditorHeader(onCancel: { dismiss() }, onSave: saveBoard)
 
-                    editorLayout
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            VisionBoardCanvas(
+                                board: $board,
+                                selectedLayerID: $selectedLayerID,
+                                isDrawingEnabled: isDrawingEnabled,
+                                drawingColor: drawingColor
+                            )
+                            .shadow(color: EpochPalette.cocoa.opacity(0.18), radius: 22, y: 14)
+
+                            VisionBoardControlPanel(
+                                board: $board,
+                                selectedLayerID: $selectedLayerID,
+                                isDrawingEnabled: $isDrawingEnabled,
+                                drawingColor: $drawingColor,
+                                basePhotoItem: $basePhotoItem,
+                                overlayPhotoItems: $overlayPhotoItems,
+                                stickerItem: $stickerItem,
+                                onAddText: presentAddText,
+                                onEditSelectedText: beginEditingSelectedText,
+                                onDeleteSelection: deleteSelectedLayer
+                            )
+                        }
+                        .frame(maxWidth: 980)
+                        .padding(16)
+                        .frame(maxWidth: .infinity)
+                    }
                 }
             }
             .overlay {
@@ -237,44 +263,6 @@ struct VisionBoardEditorView: View {
         }
     }
 
-    private var editorLayout: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                canvasStage
-                controlPanelSection
-            }
-            .frame(maxWidth: 980)
-            .padding(16)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private var canvasStage: some View {
-        VisionBoardCanvas(
-            board: $board,
-            selectedLayerID: $selectedLayerID,
-            isDrawingEnabled: isDrawingEnabled,
-            drawingColor: drawingColor
-        )
-        .shadow(color: EpochPalette.cocoa.opacity(0.18), radius: 22, y: 14)
-    }
-
-
-    private var controlPanelSection: some View {
-        VisionBoardControlPanel(
-            board: $board,
-            selectedLayerID: $selectedLayerID,
-            isDrawingEnabled: $isDrawingEnabled,
-            drawingColor: $drawingColor,
-            basePhotoItem: $basePhotoItem,
-            overlayPhotoItems: $overlayPhotoItems,
-            stickerItem: $stickerItem,
-            onAddText: presentAddText,
-            onEditSelectedText: beginEditingSelectedText,
-            onDeleteSelection: deleteSelectedLayer
-        )
-    }
-
     private func presentAddText() {
         textEditorState = VisionBoardTextEditorState(
             mode: .add,
@@ -291,12 +279,13 @@ struct VisionBoardEditorView: View {
             basePhotoItem = nil
         }
 
-        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .original)
+        // A failed load keeps the current base rather than wiping it.
+        guard let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .original),
+            let asset = ProcessedVisualAsset(data: loadedAsset.data)
         else {
-            board.baseAsset = nil
             return
         }
-        board.baseAsset = ProcessedVisualAsset(data: loadedAsset.data)
+        board.baseAsset = asset
     }
 
     private func loadOverlayPhotos(from items: [PhotosPickerItem]) async {
@@ -751,24 +740,11 @@ private struct VisionBoardControlPanel: View {
                 .scrollIndicators(.hidden)
 
                 if isDrawingEnabled {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 4) {
                         ForEach(drawingColors, id: \.self) { color in
-                            Button {
+                            ColorSwatchButton(color: color, isSelected: drawingColor == color) {
                                 drawingColor = color
-                            } label: {
-                                Circle()
-                                    .fill(Color(uiColor: color))
-                                    .frame(width: 28, height: 28)
-                                    .overlay {
-                                        Circle()
-                                            .strokeBorder(
-                                                drawingColor == color
-                                                    ? EpochPalette.rose : Color.clear,
-                                                lineWidth: 3
-                                            )
-                                    }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -874,26 +850,13 @@ private struct VisionBoardTextEditorSheet: View {
                 }
 
                 Section("Color") {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 4) {
                         ForEach(palette, id: \.self) { color in
-                            Button {
+                            ColorSwatchButton(color: color, isSelected: selectedColor == color) {
                                 selectedColor = color
-                            } label: {
-                                Circle()
-                                    .fill(Color(uiColor: color))
-                                    .frame(width: 34, height: 34)
-                                    .overlay {
-                                        Circle()
-                                            .strokeBorder(
-                                                selectedColor == color ? Color.orange : Color.clear,
-                                                lineWidth: 3
-                                            )
-                                    }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 4)
                 }
             }
             .navigationTitle(title)
@@ -914,6 +877,32 @@ private struct VisionBoardTextEditorSheet: View {
                 }
             }
         }
+    }
+}
+
+/// A tappable color dot. The hairline keeps light colors visible on white,
+/// and the ring marks the current choice.
+private struct ColorSwatchButton: View {
+    let color: UIColor
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(Color(uiColor: color))
+                .overlay {
+                    Circle().strokeBorder(.black.opacity(0.15), lineWidth: 1)
+                }
+                .padding(4)
+                .overlay {
+                    Circle().strokeBorder(isSelected ? EpochPalette.rose : .clear, lineWidth: 2)
+                }
+                .frame(width: EpochMetrics.minimumTapTarget, height: EpochMetrics.minimumTapTarget)
+        }
+        .buttonStyle(EpochPlainButtonStyle())
+        .accessibilityLabel(color.accessibilityName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
