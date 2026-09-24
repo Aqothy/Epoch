@@ -15,6 +15,7 @@ struct CreateCapsuleView: View {
 
     private enum CreateCapsuleAlert: String, Identifiable {
         case microphoneDenied
+        case recordingFailed
         case voiceImportFailed
         case saveFailed
         case draftSaveFailed
@@ -24,6 +25,7 @@ struct CreateCapsuleView: View {
         var title: String {
             switch self {
             case .microphoneDenied: "Microphone Access Needed"
+            case .recordingFailed: "Unable to Record"
             case .voiceImportFailed: "Unable to Import Recording"
             case .saveFailed: "Unable to Save Capsule"
             case .draftSaveFailed: "Unable to Save Draft"
@@ -34,6 +36,8 @@ struct CreateCapsuleView: View {
             switch self {
             case .microphoneDenied:
                 "Enable microphone access in Settings to record a voice memo."
+            case .recordingFailed:
+                "The voice memo couldn't be started. Please try again."
             case .voiceImportFailed:
                 "Choose a supported audio file and try again."
             case .saveFailed:
@@ -571,39 +575,41 @@ struct CreateCapsuleView: View {
 
         do {
             audioPlayback.stopPlayback()
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-            try session.setActive(true)
+            try await AudioSessionCoordinator.activate(for: .recording)
 
             let url = audioRecordingURL()
-            let settings: [String: Any] = [
-                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-                AVSampleRateKey: 44_100,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
-            ]
-
-            let recorder = try AVAudioRecorder(url: url, settings: settings)
-            recorder.record()
-            audioRecorder = recorder
+            audioRecorder = try await Self.makeStartedRecorder(at: url)
             currentRecordingURL = url
             isRecording = true
             EpochHaptics.emphasis()
         } catch {
-            presentedAlert = .microphoneDenied
+            AudioSessionCoordinator.deactivate()
+            presentedAlert = .recordingFailed
         }
+    }
+
+    /// Starting a recorder touches the audio session, so it happens off the
+    /// main actor alongside activation.
+    @concurrent
+    private nonisolated static func makeStartedRecorder(at url: URL) async throws
+        -> sending AVAudioRecorder
+    {
+        let settings: [String: Any] = [
+            AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+            AVSampleRateKey: 44_100,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+        ]
+        let recorder = try AVAudioRecorder(url: url, settings: settings)
+        guard recorder.record() else { throw CocoaError(.fileWriteUnknown) }
+        return recorder
     }
 
     private func stopRecording() {
         audioRecorder?.stop()
         audioRecorder = nil
         isRecording = false
-
-        do {
-            try AVAudioSession.sharedInstance().setActive(false)
-        } catch {
-            // Ignore teardown failures after recording has already stopped.
-        }
+        AudioSessionCoordinator.deactivate()
 
         if let currentRecordingURL {
             draft.recordedAudioURLs.append(currentRecordingURL)
@@ -647,7 +653,7 @@ struct CreateCapsuleView: View {
             audioRecorder.stop()
             self.audioRecorder = nil
             isRecording = false
-            try? AVAudioSession.sharedInstance().setActive(false)
+            AudioSessionCoordinator.deactivate()
         }
 
         if let currentRecordingURL {
