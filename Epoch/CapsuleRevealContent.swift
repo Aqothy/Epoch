@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Shared by the capsule detail screen and the AR experience's pages mode so
-/// the two read identically.
+/// the two read identically: the hero card, then every memory in a single
+/// scrolling column. Callers wrap this in a `ScrollView`.
 struct CapsuleRevealContent: View {
     let capsule: TimeCapsule
     let audioPlayback: AudioPlaybackController
@@ -10,11 +11,11 @@ struct CapsuleRevealContent: View {
     /// button — its top bar already offers "Explore in AR".
     var onReplayInAR: (() -> Void)? = nil
 
-    // Decoding the cover and building the memory deck touch every stored
+    // Decoding the cover and building the memory sections touch every stored
     // image blob, so both run once in `.task` instead of on every body
     // evaluation.
     @State private var coverImage: UIImage?
-    @State private var cards: [CapsuleMemoryCard] = []
+    @State private var sections = CapsuleMemorySections()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 36) {
@@ -23,18 +24,16 @@ struct CapsuleRevealContent: View {
                 coverImage: coverImage,
                 onReplayInAR: onReplayInAR
             )
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
 
-            CapsuleMemoryBrowser(cards: cards, audioPlayback: audioPlayback)
+            CapsuleMemoryBrowser(sections: sections, audioPlayback: audioPlayback)
         }
-        .frame(maxWidth: 1200)
+        .frame(maxWidth: 720)
         .padding(.horizontal, 24)
         .padding(.vertical, 24)
         .frame(maxWidth: .infinity)
         .task {
             coverImage = capsule.coverImageData.flatMap(UIImage.init(data:))
-            cards = CapsuleMemoryCard.cards(for: capsule)
+            sections = CapsuleMemorySections(cards: CapsuleMemoryCard.cards(for: capsule))
         }
     }
 }
