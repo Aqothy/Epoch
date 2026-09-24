@@ -77,24 +77,13 @@ enum VideoMemorySupport {
         return (previewImage, duration)
     }
 
-    static func loadDuration(for url: URL) async -> TimeInterval {
-        await loadDuration(for: AVURLAsset(url: url))
-    }
-
-    static func loadDuration(for asset: AVURLAsset) async -> TimeInterval {
+    private static func loadDuration(for asset: AVURLAsset) async -> TimeInterval {
         guard let duration = try? await asset.load(.duration) else { return 0 }
         let seconds = duration.seconds
         guard seconds.isFinite, !seconds.isNaN else { return 0 }
         return max(0, seconds)
     }
 
-    // Known issue: for some device-recorded HDR (Dolby Vision) clips this
-    // returns solid-black frames even though AVPlayer plays them fine.
-    // Forcing SDR, `.matchSource`, an AVPlayerItemVideoOutput fallback, and
-    // a BT.709 video composition were all tried and the device still
-    // produced black frames, so the machinery was removed. Only the
-    // create-capsule flow uses this preview; the AR video card doesn't
-    // extract frames at all (deliberately a black panel + play badge).
     private static func makePreviewImage(for asset: AVURLAsset, duration: TimeInterval) async
         -> UIImage
     {

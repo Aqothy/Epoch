@@ -48,12 +48,13 @@ enum ARMemoryCurator {
         }
 
         for video in videos.prefix(maxVideoCount) {
-            let duration = await VideoMemorySupport.loadDuration(for: video.url)
+            let preview = await VideoMemorySupport.loadPreviewAndDuration(for: video.url)
             items.append(
                 ARPreviewItem(
                     kind: .video,
                     title: "Video",
-                    thumbnail: videoThumbnail(duration: duration),
+                    thumbnail: videoThumbnail(
+                        frame: preview.previewImage, duration: preview.duration),
                     mediaURL: video.url
                 )
             )
@@ -133,19 +134,18 @@ enum ARMemoryCurator {
         return renderer.uiImage
     }
 
-    /// Video card: deliberately a plain black panel with a centered play
-    /// badge and a duration pill — no preview frame. Frame extraction
-    /// (plain, SDR-forced, and via a BT.709 video composition) returns
-    /// solid black for device-recorded HDR clips, so it was dropped
-    /// entirely; see ar-plan.md §4.
-    private static func videoThumbnail(duration: TimeInterval) -> UIImage {
+    /// Video card: a preview frame under a centered play badge and a
+    /// duration pill.
+    private static func videoThumbnail(frame: UIImage, duration: TimeInterval) -> UIImage {
         let canvasSize = CGSize(width: 512, height: 366)
         let renderer = UIGraphicsImageRenderer(size: canvasSize, format: pixelExactFormat())
 
         return renderer.image { context in
             let canvasRect = CGRect(origin: .zero, size: canvasSize)
-            UIColor.black.setFill()
-            context.fill(canvasRect)
+            drawAspectFill(frame, in: canvasRect, context: context)
+            // Dim the frame slightly so the white badge reads on bright shots.
+            UIColor.black.withAlphaComponent(0.2).setFill()
+            context.fill(canvasRect, blendMode: .normal)
 
             let badgeConfiguration = UIImage.SymbolConfiguration(pointSize: 92, weight: .semibold)
             if let badge = UIImage(
@@ -190,9 +190,13 @@ enum ARMemoryCurator {
 
     /// A renderer format pinned to scale 1 so canvas points equal texture
     /// pixels; the default screen scale would triple every texture size.
+    /// The range is pinned to standard too: drawing an HDR video frame would
+    /// otherwise switch the renderer to a 16-bit extended-range image, and
+    /// every card texture should be plain 8-bit sRGB like the photo cards.
     private static func pixelExactFormat() -> UIGraphicsImageRendererFormat {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
+        format.preferredRange = .standard
         return format
     }
 
