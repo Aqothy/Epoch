@@ -473,12 +473,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Epoch needs media access to add voice memos for capsules.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Epoch needs calendar access to add related events to capsules.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Epoch shows your recent and upcoming calendar events so you can link one to a capsule.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch uses the camera to place your capsule in the room around you in AR. Nothing the camera sees is saved.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Epoch needs your location when burying capsules.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Epoch uses the microphone to record voice memos you add to a capsule.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Epoch needs photo access to add photos to capsules.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -517,12 +515,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Epoch needs media access to add voice memos for capsules.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Epoch needs calendar access to add related events to capsules.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Epoch shows your recent and upcoming calendar events so you can link one to a capsule.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch uses the camera to place your capsule in the room around you in AR. Nothing the camera sees is saved.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Epoch needs your location when burying capsules.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Epoch uses the microphone to record voice memos you add to a capsule.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Epoch needs photo access to add photos to capsules.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -605,7 +601,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch needs camera access for immersive AR experience.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch uses the camera to place your capsule in the room around you in AR. Nothing the camera sees is saved.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -648,7 +644,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Epoch;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch needs camera access for immersive AR experience.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Epoch uses the camera to place your capsule in the room around you in AR. Nothing the camera sees is saved.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
