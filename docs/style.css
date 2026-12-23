@@ -1,0 +1,6 @@
+body { margin: 0 auto; max-width: 42rem; padding: 3rem 1.5rem; color: #45372f; background: #fdf8ee; font: 1.05rem/1.65 system-ui, sans-serif; }
+h1, h2 { font-family: ui-serif, Georgia, serif; font-weight: 500; line-height: 1.25; }
+h2 { margin-top: 2.25rem; }
+a { color: #a8324c; }
+nav { margin-bottom: 2.5rem; }
+nav a { margin-right: 1.25rem; }
