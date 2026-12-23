@@ -8,7 +8,7 @@ enum EpochPalette {
     static let coral = Color(red: 0.957, green: 0.608, blue: 0.482)
     static let rose = Color(red: 0.925, green: 0.443, blue: 0.549)
     static let ink = Color(red: 0.271, green: 0.216, blue: 0.184)
-    static let cocoa = Color(red: 0.553, green: 0.471, blue: 0.412)
+    static let cocoa = Color(red: 0.450, green: 0.375, blue: 0.325)
     static let gold = Color(red: 0.871, green: 0.62, blue: 0.24)
 }
 

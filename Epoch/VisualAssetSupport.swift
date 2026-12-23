@@ -192,6 +192,9 @@ struct EpochVideoPlayer: View {
         .task(id: url) {
             guard loadedURL != url else { return }
             player?.pause()
+            // Without the playback category the silent switch mutes videos.
+            try? await AudioSessionCoordinator.activate(for: .playback)
+            guard !Task.isCancelled else { return }
             player = AVPlayer(url: url)
             loadedURL = url
         }
@@ -199,6 +202,7 @@ struct EpochVideoPlayer: View {
             player?.pause()
             player = nil
             loadedURL = nil
+            AudioSessionCoordinator.deactivate()
         }
     }
 }

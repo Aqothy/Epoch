@@ -61,6 +61,8 @@ struct CapsuleWorldMapView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        // The pin draws its own label.
+                        .annotationTitles(.hidden)
                     }
                 }
 
@@ -238,7 +240,8 @@ extension Collection where Element == CLLocationCoordinate2D {
         }
 
         guard let mapRect else { return .automatic }
-        return .rect(mapRect)
+        // Padded so pins and their labels aren't cut off at the screen edges.
+        return .rect(mapRect.insetBy(dx: -mapRect.width * 0.25, dy: -mapRect.height * 0.25))
     }
 
     private var mapRect: MKMapRect? {
@@ -428,11 +431,7 @@ private struct CapsuleMapRowThumbnail: View {
 
     var body: some View {
         Group {
-            if let coverImage = capsule.coverImage {
-                Image(uiImage: coverImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
+            CapsuleCoverThumbnail(capsule: capsule, maxPixelSize: 160) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(Color.clear)

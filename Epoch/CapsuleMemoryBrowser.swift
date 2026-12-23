@@ -38,9 +38,9 @@ struct CapsuleMemoryBrowser: View {
                     }
                 }
 
-                if case .event(let title, let summary, let date) = sections.event {
+                if case .event(let title, let summary) = sections.event {
                     MemorySection(title: "Anchored to") {
-                        MemoryEventCard(title: title, summary: summary, date: date)
+                        MemoryEventCard(title: title, summary: summary)
                     }
                 }
 
@@ -59,6 +59,7 @@ struct CapsuleMemoryBrowser: View {
 
     private func expand(_ card: CapsuleMemoryCard) {
         EpochHaptics.tap()
+        if case .video = card { audioPlayback.stopPlayback() }
         expandedCard = card
     }
 }
@@ -339,24 +340,15 @@ private struct MemoryVoiceRow: View {
 private struct MemoryEventCard: View {
     let title: String
     let summary: String?
-    let date: Date
 
     var body: some View {
         HStack(alignment: .center, spacing: 18) {
-            VStack(spacing: 2) {
-                Text(date, format: .dateTime.day())
-                    .font(.epochDisplay(.title))
-                    .foregroundStyle(EpochPalette.ink)
-
-                Text(date, format: .dateTime.month(.abbreviated))
-                    .textCase(.uppercase)
-                    .font(.epochEyebrow)
-                    .tracking(2)
-                    .foregroundStyle(EpochPalette.rose)
-            }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 18)
-            .background(EpochPalette.cream, in: .rect(cornerRadius: EpochMetrics.tile))
+            Image(systemName: "calendar")
+                .font(.title2)
+                .foregroundStyle(EpochPalette.rose)
+                .padding(14)
+                .background(EpochPalette.cream, in: .rect(cornerRadius: EpochMetrics.tile))
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)

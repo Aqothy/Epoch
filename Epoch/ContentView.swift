@@ -303,14 +303,8 @@ private struct CapsuleCoverPlate: View {
     var body: some View {
         Color.clear
             .overlay {
-                if let coverImage = capsule.coverImage {
-                    Image(uiImage: coverImage)
-                        .resizable()
-                        .scaledToFill()
-                        .temporalVeil(progress: capsule.developmentProgress)
-                } else {
+                CapsuleCoverThumbnail(capsule: capsule) {
                     EpochPaperCanvasFill()
-                        .temporalVeil(progress: capsule.developmentProgress)
                         .overlay {
                             Text(String(capsule.displayTitle.prefix(1)).uppercased())
                                 .font(.epochDisplay(.largeTitle))
@@ -318,6 +312,7 @@ private struct CapsuleCoverPlate: View {
                                 .accessibilityHidden(true)
                         }
                 }
+                .temporalVeil(progress: capsule.developmentProgress)
             }
     }
 }
@@ -617,19 +612,13 @@ private struct CapsuleDraftThumbnail: View {
     let capsule: TimeCapsule
 
     var body: some View {
-        Group {
-            if let coverImage = capsule.coverImage {
-                Image(uiImage: coverImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                EpochPaperMeshFill()
-                    .overlay {
-                        EpochCapsuleArtwork()
-                            .padding(18)
-                            .opacity(0.9)
-                    }
-            }
+        CapsuleCoverThumbnail(capsule: capsule, maxPixelSize: 480) {
+            EpochPaperMeshFill()
+                .overlay {
+                    EpochCapsuleArtwork()
+                        .padding(18)
+                        .opacity(0.9)
+                }
         }
     }
 }

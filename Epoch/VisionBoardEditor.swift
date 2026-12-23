@@ -957,7 +957,10 @@ private enum VisionBoardRenderer {
         guard board.hasContent else { return nil }
 
         let sourceSize = normalizedCanvasSize(from: board.canvasSize)
-        let renderer = UIGraphicsImageRenderer(size: outputSize)
+        // The default screen scale would make covers needlessly large on 3x devices.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let renderer = UIGraphicsImageRenderer(size: outputSize, format: format)
         let image = renderer.image { context in
             let scaleX = outputSize.width / sourceSize.width
             let scaleY = outputSize.height / sourceSize.height

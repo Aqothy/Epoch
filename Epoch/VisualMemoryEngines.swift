@@ -20,6 +20,10 @@ actor VisualMemoryProcessor {
         return jpegData(from: sourceImage, compressionQuality: compressionQuality)
     }
 
+    func makeThumbnail(from imageData: Data, maxPixelSize: Int) -> UIImage? {
+        downsampledCGImage(from: imageData, maxPixelSize: maxPixelSize).map(UIImage.init(cgImage:))
+    }
+
     func makeStickerData(from imageData: Data) -> Data? {
         guard
             let sourceImage = downsampledCGImage(from: imageData, maxPixelSize: stickerMaxPixelSize)

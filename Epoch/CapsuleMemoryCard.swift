@@ -7,7 +7,7 @@ enum CapsuleMemoryCard: Identifiable {
     case photo(CapsulePolaroidMemory)
     case video(CapsuleVideoMemory)
     case voice(index: Int, url: URL)
-    case event(title: String, summary: String?, date: Date)
+    case event(title: String, summary: String?)
     case stickers([UIImage])
 
     var id: String {
@@ -33,7 +33,7 @@ enum CapsuleMemoryCard: Identifiable {
             return "A video memory"
         case .voice(let index, _):
             return "Voice memo \(index + 1)"
-        case .event(let title, _, _):
+        case .event(let title, _):
             return "Anchored to \(title)"
         case .stickers:
             return "Stickers and scraps"
@@ -58,8 +58,7 @@ enum CapsuleMemoryCard: Identifiable {
             deck.append(
                 .event(
                     title: eventTitle,
-                    summary: capsule.eventSummary,
-                    date: capsule.unlockDate
+                    summary: capsule.eventSummary
                 ))
         }
 
