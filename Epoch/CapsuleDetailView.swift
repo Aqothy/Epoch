@@ -226,6 +226,7 @@ struct CapsuleDetailView: View {
     private func revealCapsule() {
         capsule.isOpened = true
         try? modelContext.save()
+        CapsuleReminderScheduler.cancel(capsuleID: capsule.id)
         shouldDismissAfterCancelledOpen = false
         bypassesUnlockRequirement = false
         withAnimation(.spring(response: 0.68, dampingFraction: 0.84)) {

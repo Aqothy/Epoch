@@ -469,10 +469,11 @@ struct CreateCapsuleView: View {
 
         do {
             isSealingCapsule = true
-            if let editingCapsule {
-                draft.apply(to: editingCapsule, isDraft: false)
+            let sealedCapsule = editingCapsule ?? draft.capsule
+            if editingCapsule == nil {
+                modelContext.insert(sealedCapsule)
             } else {
-                modelContext.insert(draft.capsule)
+                draft.apply(to: sealedCapsule, isDraft: false)
             }
             try modelContext.save()
             cleanupDeletedSavedMedia()
@@ -481,9 +482,14 @@ struct CreateCapsuleView: View {
             withAnimation(.easeIn(duration: 0.35)) {
                 sealCeremonyStart = Date()
             }
+            let capsuleID = sealedCapsule.id
+            let capsuleTitle = sealedCapsule.displayTitle
+            let unlockDate = sealedCapsule.unlockDate
             Task {
                 try? await Task.sleep(for: .milliseconds(3400))
                 dismiss()
+                await CapsuleReminderScheduler.schedule(
+                    capsuleID: capsuleID, title: capsuleTitle, unlockDate: unlockDate)
             }
         } catch {
             modelContext.rollback()
