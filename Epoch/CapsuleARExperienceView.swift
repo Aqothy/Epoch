@@ -1,4 +1,5 @@
 import ARKit
+import AVFoundation
 import RealityKit
 import SwiftUI
 import UIKit
@@ -15,7 +16,6 @@ struct CapsuleARExperienceView: View {
     }
 
     @State private var hasPlacedCapsule = false
-    @State private var isCompletingOpen = false
     @State private var statusMessage = "Tap a flat surface to place the capsule."
     @State private var holdProgress: Double = 0
     @State private var selectedItem: ARPreviewItem?
@@ -24,6 +24,7 @@ struct CapsuleARExperienceView: View {
     @State private var curatedItems: [ARPreviewItem]?
     @State private var stickerImages: [UIImage] = []
     @State private var coverImage: UIImage?
+    @State private var cameraAccess: Bool?
 
     private var openPrompt: String {
         if hasOpenedCapsule {
@@ -34,9 +35,18 @@ struct CapsuleARExperienceView: View {
             : "Press and hold it for a quick peek. Tap another spot to move it."
     }
 
+    private var skipARAction: (() -> Void)? {
+        guard isUnlocked, !hasOpenedCapsule else { return nil }
+        return skipAR
+    }
+
     var body: some View {
         ZStack {
-            if ARWorldTrackingConfiguration.isSupported {
+            if cameraAccess == nil, !canvasPreview {
+                Color.black.ignoresSafeArea()
+            } else if cameraAccess == false {
+                CapsuleARCameraDeniedView()
+            } else if ARWorldTrackingConfiguration.isSupported {
                 CapsuleARCameraView(
                     capsuleTitle: capsule.displayTitle,
                     coverImage: coverImage,
@@ -49,7 +59,7 @@ struct CapsuleARExperienceView: View {
                     onStatusMessageChanged: { statusMessage = $0 },
                     onHoldProgressChanged: { holdProgress = $0 },
                     onCapsuleOpened: handleCapsuleOpened,
-                    onPreviewCompleted: completeOpenFlow,
+                    onPreviewCompleted: { dismiss() },
                     onItemSelected: { item in
                         withAnimation(.easeInOut(duration: 0.25)) {
                             selectedItem = item
@@ -69,6 +79,8 @@ struct CapsuleARExperienceView: View {
                 guidanceMessage: hasPlacedCapsule
                     ? openPrompt : "Move slowly so ARKit can map the room.",
                 holdProgress: holdProgress,
+                showsInstructions: cameraAccess != false,
+                onSkipAR: skipARAction,
                 showsPagesButton: hasOpenedCapsule,
                 showsExploreHints: hasOpenedCapsule,
                 onViewPages: { switchMode(to: .pages) },
@@ -96,6 +108,9 @@ struct CapsuleARExperienceView: View {
         .background(.black)
         .statusBarHidden()
         .task {
+            if cameraAccess == nil {
+                cameraAccess = await AVCaptureDevice.requestAccess(for: .video)
+            }
             guard curatedItems == nil else { return }
             // Decode once up front; `capsule.coverImage` re-decodes on every
             // access, and body re-runs at ~20 Hz while the hold gesture
@@ -117,16 +132,13 @@ struct CapsuleARExperienceView: View {
         onCapsuleTapped()
     }
 
-    private func completeOpenFlow() {
-        guard !isCompletingOpen else { return }
-        isCompletingOpen = true
-
+    /// Opens the capsule without the hold gesture, for anyone who can't or
+    /// doesn't want to use the camera.
+    private func skipAR() {
+        // Reveal first: the presenting screen closes itself if the cover goes
+        // away while the capsule is still unopened.
+        onCapsuleTapped()
         dismiss()
-
-        Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            onCapsuleTapped()
-        }
     }
 }
 
@@ -137,6 +149,8 @@ private struct CapsuleARHeadsUpOverlay: View {
     let statusMessage: String
     let guidanceMessage: String
     let holdProgress: Double
+    let showsInstructions: Bool
+    let onSkipAR: (() -> Void)?
     let showsPagesButton: Bool
     let showsExploreHints: Bool
     let onViewPages: () -> Void
@@ -147,6 +161,7 @@ private struct CapsuleARHeadsUpOverlay: View {
             CapsuleARTopBar(
                 capsuleTitle: capsuleTitle,
                 showsPagesButton: showsPagesButton,
+                onSkipAR: onSkipAR,
                 onViewPages: onViewPages,
                 onClose: onClose
             )
@@ -156,13 +171,15 @@ private struct CapsuleARHeadsUpOverlay: View {
                     .padding(.bottom, 20)
                     .transition(.opacity)
             }
-            CapsuleARInstructionCard(
-                statusMessage: statusMessage,
-                guidanceMessage: guidanceMessage,
-                showsPagesButton: showsPagesButton,
-                showsExploreHints: showsExploreHints,
-                onViewPages: onViewPages
-            )
+            if showsInstructions {
+                CapsuleARInstructionCard(
+                    statusMessage: statusMessage,
+                    guidanceMessage: guidanceMessage,
+                    showsPagesButton: showsPagesButton,
+                    showsExploreHints: showsExploreHints,
+                    onViewPages: onViewPages
+                )
+            }
         }
         .ignoresSafeArea(edges: .bottom)
         .animation(.easeInOut(duration: 0.2), value: holdProgress > 0)
@@ -172,6 +189,7 @@ private struct CapsuleARHeadsUpOverlay: View {
 private struct CapsuleARTopBar: View {
     let capsuleTitle: String
     let showsPagesButton: Bool
+    let onSkipAR: (() -> Void)?
     let onViewPages: () -> Void
     let onClose: () -> Void
 
@@ -187,6 +205,12 @@ private struct CapsuleARTopBar: View {
             if showsPagesButton {
                 Button("View as Pages", systemImage: "rectangle.grid.2x2", action: onViewPages)
                     .labelStyle(.iconOnly)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.black.opacity(0.45))
+            }
+
+            if let onSkipAR {
+                Button("Skip AR", action: onSkipAR)
                     .buttonStyle(.borderedProminent)
                     .tint(Color.black.opacity(0.45))
             }
@@ -268,6 +292,23 @@ private struct CapsuleARHintChip: View {
             .padding(.horizontal, 11)
             .padding(.vertical, 7)
             .background(Color.white.opacity(0.14), in: .capsule)
+    }
+}
+
+private struct CapsuleARCameraDeniedView: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label("Camera Access Is Off", systemImage: "camera")
+        } description: {
+            Text("AR needs the camera to place your capsule in the room. Nothing it sees is saved.")
+        } actions: {
+            if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                Link("Open Settings", destination: settingsURL)
+                    .buttonStyle(.borderedProminent)
+                    .tint(EpochPalette.rose)
+            }
+        }
+        .environment(\.colorScheme, .dark)
     }
 }
 

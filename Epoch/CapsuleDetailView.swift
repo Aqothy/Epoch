@@ -49,6 +49,11 @@ struct CapsuleDetailView: View {
         ARWorldTrackingConfiguration.isSupported
     }
 
+    private var replayInARAction: (() -> Void)? {
+        guard isARSupported else { return nil }
+        return beginReplayExperience
+    }
+
     var body: some View {
         ZStack {
             EpochMeshBackground()
@@ -59,7 +64,7 @@ struct CapsuleDetailView: View {
                     CapsuleRevealContent(
                         capsule: capsule,
                         audioPlayback: audioPlayback,
-                        onReplayInAR: beginReplayExperience
+                        onReplayInAR: replayInARAction
                     )
                 }
             } else {
