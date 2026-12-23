@@ -17,6 +17,7 @@ struct CreateCapsuleView: View {
         case microphoneDenied
         case recordingFailed
         case voiceImportFailed
+        case mediaImportFailed
         case saveFailed
         case draftSaveFailed
 
@@ -27,6 +28,7 @@ struct CreateCapsuleView: View {
             case .microphoneDenied: "Microphone Access Needed"
             case .recordingFailed: "Unable to Record"
             case .voiceImportFailed: "Unable to Import Recording"
+            case .mediaImportFailed: "Some Items Weren't Added"
             case .saveFailed: "Unable to Save Capsule"
             case .draftSaveFailed: "Unable to Save Draft"
             }
@@ -40,6 +42,8 @@ struct CreateCapsuleView: View {
                 "The voice memo couldn't be started. Please try again."
             case .voiceImportFailed:
                 "Choose a supported audio file and try again."
+            case .mediaImportFailed:
+                "They may still be downloading from iCloud Photos. Check your connection and try again."
             case .saveFailed:
                 "The capsule could not be saved."
             case .draftSaveFailed:
@@ -51,6 +55,7 @@ struct CreateCapsuleView: View {
     private let editingCapsule: TimeCapsule?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(\.modelContext) private var modelContext
 
     @State private var draft: CreateCapsuleDraft
@@ -71,9 +76,6 @@ struct CreateCapsuleView: View {
     @State private var isProcessingPolaroids = false
     @State private var isProcessingSticker = false
     @State private var isProcessingVideos = false
-    @State private var polaroidSelectionToken = UUID()
-    @State private var stickerSelectionToken = UUID()
-    @State private var videoSelectionToken = UUID()
     @State private var hasRequestedInitialLocation = false
     @State private var shouldApplyNextCurrentLocation = false
     @State private var isSealingCapsule = false
@@ -272,7 +274,12 @@ struct CreateCapsuleView: View {
                 alertTitle,
                 isPresented: isAlertPresented,
                 presenting: presentedAlert
-            ) { _ in
+            ) { alert in
+                if case .microphoneDenied = alert,
+                    let settingsURL = URL(string: UIApplication.openSettingsURLString)
+                {
+                    Button("Open Settings") { openURL(settingsURL) }
+                }
                 Button("OK", role: .cancel) {}
             } message: { alert in
                 Text(alert.message)
@@ -348,26 +355,28 @@ struct CreateCapsuleView: View {
             }
             .onChange(of: polaroidItems) { _, newItems in
                 guard !newItems.isEmpty else { return }
-                let token = UUID()
-                polaroidSelectionToken = token
                 Task {
-                    await refreshPolaroids(from: newItems, token: token)
+                    isProcessingPolaroids = true
+                    draft.polaroids += await loadNewAssets(
+                        from: newItems, style: .polaroid, existing: draft.polaroids)
+                    isProcessingPolaroids = false
+                    polaroidItems = []
                 }
             }
             .onChange(of: stickerItems) { _, newItems in
                 guard !newItems.isEmpty else { return }
-                let token = UUID()
-                stickerSelectionToken = token
                 Task {
-                    await refreshStickers(from: newItems, token: token)
+                    isProcessingSticker = true
+                    draft.stickers += await loadNewAssets(
+                        from: newItems, style: .sticker, existing: draft.stickers)
+                    isProcessingSticker = false
+                    stickerItems = []
                 }
             }
             .onChange(of: videoItems) { _, newItems in
                 guard !newItems.isEmpty else { return }
-                let token = UUID()
-                videoSelectionToken = token
                 Task {
-                    await refreshVideos(from: newItems, token: token)
+                    await importVideos(from: newItems)
                 }
             }
             .onChange(of: locationManager.capturedLocation) { _, capturedLocation in
@@ -419,6 +428,7 @@ struct CreateCapsuleView: View {
         if isRecording {
             stopRecording()
         }
+        audioPlayback.stopPlayback()
         EpochHaptics.tap()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
             step = newStep
@@ -709,145 +719,55 @@ struct CreateCapsuleView: View {
 
         var storedVideos: [DraftVideoMemory] = []
         for url in storedVideoURLs {
-            storedVideos.append(await DraftVideoMemory.load(pickerIdentifier: nil, url: url))
+            storedVideos.append(await DraftVideoMemory.load(url: url))
         }
         draft.videoMemories = storedVideos
     }
 
-    private func refreshPolaroids(from items: [PhotosPickerItem], token: UUID) async {
-        isProcessingPolaroids = true
-        defer {
-            if polaroidSelectionToken == token {
-                isProcessingPolaroids = false
-                polaroidItems = []
-            }
-        }
-
-        let existingCaptions = Dictionary(
-            uniqueKeysWithValues: draft.polaroids.map { ($0.data, $0.caption) })
-        var processed: [ProcessedVisualAsset] = []
-        var seenData = Set(draft.polaroids.map(\.data))
+    /// Loads the picked images, skipping ones the draft already has.
+    private func loadNewAssets(
+        from items: [PhotosPickerItem],
+        style: VisualAssetLoadStyle,
+        existing: [ProcessedVisualAsset]
+    ) async -> [ProcessedVisualAsset] {
+        var added: [ProcessedVisualAsset] = []
+        var seenData = Set(existing.map(\.data))
         for item in items {
-            guard polaroidSelectionToken == token else { return }
-
-            if let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .polaroid),
-                !seenData.contains(loadedAsset.data),
-                let asset = ProcessedVisualAsset(
-                    data: loadedAsset.data,
-                    caption: existingCaptions[loadedAsset.data] ?? ""
-                )
-            {
-                processed.append(asset)
-                seenData.insert(loadedAsset.data)
+            guard
+                let data = await VisualAssetLoader.loadAsset(from: item, style: style)?.data,
+                let asset = ProcessedVisualAsset(data: data)
+            else {
+                presentedAlert = .mediaImportFailed
+                continue
+            }
+            if seenData.insert(data).inserted {
+                added.append(asset)
             }
         }
-
-        guard polaroidSelectionToken == token else { return }
-        draft.polaroids.append(contentsOf: processed)
+        return added
     }
 
-    private func refreshStickers(from items: [PhotosPickerItem], token: UUID) async {
-        isProcessingSticker = true
-        defer {
-            if stickerSelectionToken == token {
-                isProcessingSticker = false
-                stickerItems = []
-            }
-        }
-
-        var processed: [ProcessedVisualAsset] = []
-        var seenData = Set(draft.stickers.map(\.data))
-        for item in items {
-            guard stickerSelectionToken == token else { return }
-
-            if let loadedAsset = await VisualAssetLoader.loadAsset(from: item, style: .sticker),
-                !seenData.contains(loadedAsset.data),
-                let asset = ProcessedVisualAsset(data: loadedAsset.data),
-                stickerSelectionToken == token
-            {
-                processed.append(asset)
-                seenData.insert(loadedAsset.data)
-            }
-        }
-
-        guard stickerSelectionToken == token else { return }
-        draft.stickers.append(contentsOf: processed)
-    }
-
-    private func refreshVideos(from items: [PhotosPickerItem], token: UUID) async {
+    private func importVideos(from items: [PhotosPickerItem]) async {
         isProcessingVideos = true
         defer {
-            if videoSelectionToken == token {
-                isProcessingVideos = false
-                videoItems = []
-            }
-        }
-
-        var seenPickerIdentifiers = Set(draft.videoMemories.compactMap(\.pickerIdentifier))
-        var processed: [DraftVideoMemory] = []
-        let cleanupAbandonedImports = {
-            for video in processed {
-                CapsuleMediaStorage.deleteFile(at: video.url)
-            }
+            isProcessingVideos = false
+            videoItems = []
         }
 
         for item in items {
-            guard videoSelectionToken == token else {
-                cleanupAbandonedImports()
-                return
-            }
-
-            if let pickerIdentifier = item.itemIdentifier,
-                seenPickerIdentifiers.contains(pickerIdentifier)
-            {
-                continue
-            }
-
-            guard let pickedVideo = try? await item.loadTransferable(type: PickedVideoFile.self)
-            else {
-                continue
-            }
-
             do {
-                let persistedURL = try CapsuleMediaStorage.persistImportedFile(
-                    from: pickedVideo.url, kind: .video
-                )
-                CapsuleMediaStorage.deleteFile(at: pickedVideo.url)
-                guard videoSelectionToken == token else {
-                    CapsuleMediaStorage.deleteFile(at: persistedURL)
-                    cleanupAbandonedImports()
-                    return
-                }
+                guard let picked = try await item.loadTransferable(type: PickedVideoFile.self)
+                else { throw CocoaError(.fileReadUnknown) }
+                defer { CapsuleMediaStorage.deleteFile(at: picked.url) }
 
-                let video = await DraftVideoMemory.load(
-                    pickerIdentifier: item.itemIdentifier,
-                    url: persistedURL
-                )
-                guard videoSelectionToken == token else {
-                    CapsuleMediaStorage.deleteFile(at: persistedURL)
-                    cleanupAbandonedImports()
-                    return
-                }
-
-                processed.append(video)
-                if let pickerIdentifier = item.itemIdentifier {
-                    seenPickerIdentifiers.insert(pickerIdentifier)
-                }
+                let url = try CapsuleMediaStorage.persistImportedFile(from: picked.url, kind: .video)
+                draft.videoMemories.append(await DraftVideoMemory.load(url: url))
             } catch {
-                CapsuleMediaStorage.deleteFile(at: pickedVideo.url)
-                continue
+                presentedAlert = .mediaImportFailed
             }
         }
-
-        guard videoSelectionToken == token else {
-            cleanupAbandonedImports()
-            return
-        }
-
-        draft.videoMemories.append(contentsOf: processed)
     }
 }
-
 
 #Preview("Composer") {
     CreateCapsuleView()

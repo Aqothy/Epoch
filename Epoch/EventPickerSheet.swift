@@ -1,5 +1,6 @@
 import EventKit
 import SwiftUI
+import UIKit
 
 struct CapsuleEventSelection {
     let title: String
@@ -15,6 +16,7 @@ struct EventPickerSheet: View {
     @State private var events: [EKEvent] = []
     @State private var statusMessage: String?
     @State private var isLoading = true
+    @State private var isAccessDenied = false
 
     var body: some View {
         NavigationStack {
@@ -24,8 +26,12 @@ struct EventPickerSheet: View {
                 } else if let statusMessage {
                     Text(statusMessage)
                         .foregroundStyle(.secondary)
+                    if isAccessDenied, let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Open Settings", destination: settingsURL)
+                    }
                 } else {
-                    ForEach(events, id: \.calendarItemIdentifier) { event in
+                    // Occurrences of a repeating event share one identifier.
+                    ForEach(events, id: \.self) { event in
                         Button {
                             select(event)
                         } label: {
@@ -76,7 +82,8 @@ struct EventPickerSheet: View {
 
         do {
             guard try await eventStore.requestFullAccessToEvents() else {
-                statusMessage = "Calendar access was denied."
+                isAccessDenied = true
+                statusMessage = "Allow calendar access in Settings to link an event."
                 return
             }
 

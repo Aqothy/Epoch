@@ -5,7 +5,7 @@ import UIKit
 struct CreateCapsuleDraft {
     var title = ""
     var capsuleDescription = ""
-    var unlockDate = Calendar.autoupdatingCurrent.startOfDay(for: Date())
+    var unlockDate = Self.defaultUnlockDate
     var notes: [CapsuleNoteDraft] = [CapsuleNoteDraft()]
     var selectedEventTitle: String?
     var selectedEventSummary: String?
@@ -20,6 +20,13 @@ struct CreateCapsuleDraft {
     var visionBoard = VisionBoardDraft()
 
     init() {}
+
+    /// A year out: a capsule that unlocks today isn't much of a time capsule.
+    static var defaultUnlockDate: Date {
+        let calendar = Calendar.autoupdatingCurrent
+        let today = calendar.startOfDay(for: Date())
+        return calendar.date(byAdding: .year, value: 1, to: today) ?? today
+    }
 
     init(capsule: TimeCapsule) {
         title = capsule.title
@@ -83,7 +90,8 @@ struct CreateCapsuleDraft {
             || !stickers.isEmpty
             || !videoMemories.isEmpty
             || visionBoard.hasContent
-            || !Calendar.autoupdatingCurrent.isDate(unlockDate, inSameDayAs: Date())
+            || !Calendar.autoupdatingCurrent.isDate(
+                unlockDate, inSameDayAs: Self.defaultUnlockDate)
     }
 
     var coordinate: CLLocationCoordinate2D? {
@@ -122,12 +130,6 @@ struct CreateCapsuleDraft {
         linkedLocationName = location.displayName
         coordinate = location.coordinate
         isCustomLocation = true
-    }
-
-    mutating func clearBurialLocation() {
-        linkedLocationName = nil
-        coordinate = nil
-        isCustomLocation = false
     }
 
     var capsule: TimeCapsule {
@@ -217,7 +219,6 @@ struct ProcessedVisualAsset: Identifiable {
 
 struct DraftVideoMemory: Identifiable {
     let id: UUID
-    let pickerIdentifier: String?
     let url: URL
     let previewImage: UIImage
     let duration: TimeInterval
@@ -232,25 +233,22 @@ struct DraftVideoMemory: Identifiable {
 
     init(
         id: UUID = UUID(),
-        pickerIdentifier: String?,
         url: URL,
         previewImage: UIImage,
         duration: TimeInterval
     ) {
         self.id = id
-        self.pickerIdentifier = pickerIdentifier
         self.url = url
         self.previewImage = previewImage
         self.duration = duration
     }
 
-    static func load(id: UUID = UUID(), pickerIdentifier: String?, url: URL) async
+    static func load(id: UUID = UUID(), url: URL) async
         -> DraftVideoMemory
     {
         let metadata = await VideoMemorySupport.loadPreviewAndDuration(for: url)
         return DraftVideoMemory(
             id: id,
-            pickerIdentifier: pickerIdentifier,
             url: url,
             previewImage: metadata.previewImage,
             duration: metadata.duration

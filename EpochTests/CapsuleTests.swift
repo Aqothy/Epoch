@@ -7,6 +7,12 @@ import Testing
 
 @MainActor
 struct CapsuleTests {
+    @Test func newDraftWaitsAYearAndCountsAsEmpty() {
+        let draft = CreateCapsuleDraft()
+        #expect(draft.unlockDate > .now)
+        #expect(!draft.hasUserContent)
+    }
+
     @Test func deletingACapsuleRemovesItsMedia() throws {
         let container = try ModelContainer(
             for: TimeCapsule.self,
