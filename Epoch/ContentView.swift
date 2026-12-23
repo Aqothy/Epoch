@@ -89,6 +89,7 @@ private struct CapsuleLibraryView: View {
     @State private var selectedFilter: CapsuleFilter = .unopened
     @State private var selectedCapsuleTarget: CapsuleNavigationTarget?
     @State private var lockedCapsulePendingConfirmation: TimeCapsule?
+    @State private var capsulePendingDeletion: TimeCapsule?
 
     private var draftCapsules: [TimeCapsule] {
         capsules
@@ -139,7 +140,11 @@ private struct CapsuleLibraryView: View {
                             }
 
                             if !draftCapsules.isEmpty {
-                                CapsuleDraftShelf(capsules: draftCapsules, onEditDraft: onEditDraft)
+                                CapsuleDraftShelf(
+                                    capsules: draftCapsules,
+                                    onEditDraft: onEditDraft,
+                                    onDelete: { capsulePendingDeletion = $0 }
+                                )
                             }
 
                             if savedCapsules.isEmpty {
@@ -161,7 +166,8 @@ private struct CapsuleLibraryView: View {
                                     } else {
                                         CapsuleCollage(
                                             capsules: filteredCapsules,
-                                            onSelect: handleCapsuleSelection
+                                            onSelect: handleCapsuleSelection,
+                                            onDelete: { capsulePendingDeletion = $0 }
                                         )
                                     }
                                 }
@@ -188,6 +194,7 @@ private struct CapsuleLibraryView: View {
                     launchAction: selectedCapsuleTarget.launchAction
                 )
             }
+            .capsuleDeletion(capsule: $capsulePendingDeletion)
             .lockedCapsuleAlert(capsule: $lockedCapsulePendingConfirmation) { capsule in
                 presentCapsule(capsule, launchAction: .forceOpenImmediately)
             }
@@ -358,6 +365,7 @@ private struct CapsuleFilterTabs: View {
 private struct CapsuleCollage: View {
     let capsules: [TimeCapsule]
     let onSelect: (TimeCapsule) -> Void
+    let onDelete: (TimeCapsule) -> Void
 
     @State private var availableWidth: CGFloat = 0
 
@@ -393,6 +401,11 @@ private struct CapsuleCollage: View {
                             CapsulePolaroidTile(capsule: capsule)
                         }
                         .buttonStyle(CapsulePressStyle())
+                        .contextMenu {
+                            Button("Delete capsule", systemImage: "trash", role: .destructive) {
+                                onDelete(capsule)
+                            }
+                        }
                     }
                 }
                 .padding(.top, columnIndex.isMultiple(of: 2) ? 0 : 30)
@@ -513,6 +526,7 @@ private struct CapsulePressStyle: ButtonStyle {
 private struct CapsuleDraftShelf: View {
     let capsules: [TimeCapsule]
     let onEditDraft: (TimeCapsule) -> Void
+    let onDelete: (TimeCapsule) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -535,6 +549,11 @@ private struct CapsuleDraftShelf: View {
                             CapsuleDraftCard(capsule: capsule)
                         }
                         .buttonStyle(CapsulePressStyle())
+                        .contextMenu {
+                            Button("Delete draft", systemImage: "trash", role: .destructive) {
+                                onDelete(capsule)
+                            }
+                        }
                     }
                 }
                 .padding(.vertical, 4)
@@ -751,7 +770,7 @@ private struct CapsuleNoSavedCapsulesState: View {
             .ignoresSafeArea()
 
         ScrollView {
-            CapsuleCollage(capsules: capsules, onSelect: { _ in })
+            CapsuleCollage(capsules: capsules, onSelect: { _ in }, onDelete: { _ in })
                 .padding(20)
         }
     }

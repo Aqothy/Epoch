@@ -30,6 +30,10 @@ struct CapsuleDetailView: View {
     @State private var isShowingShareError = false
     @State private var shareErrorMessage = ""
     @State private var isConfirmingShare = false
+    @State private var capsulePendingDeletion: TimeCapsule?
+    /// The capsule is deleted only after this screen is gone, because
+    /// rendering a deleted SwiftData model crashes.
+    @State private var deletesOnDisappear = false
 
     init(capsule: TimeCapsule, launchAction: CapsuleDetailLaunchAction = .none) {
         self.capsule = capsule
@@ -89,6 +93,14 @@ struct CapsuleDetailView: View {
                         Text("A copy of everything in this capsule is uploaded to iCloud. Anyone with the link can open it until you stop sharing.")
                     }
             }
+
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Delete capsule", systemImage: "trash", role: .destructive) {
+                    capsulePendingDeletion = capsule
+                }
+                .foregroundStyle(EpochPalette.rose)
+                .disabled(isPublishingShare || !isRevealed)
+            }
         }
         .fullScreenCover(isPresented: $isPublishingShare) {
             if presentsShareSheetAfterPublishing {
@@ -107,6 +119,10 @@ struct CapsuleDetailView: View {
                 )
             }
         }
+        .capsuleDeletion(capsule: $capsulePendingDeletion) { _ in
+            deletesOnDisappear = true
+            dismiss()
+        }
         .alert("Couldn't share capsule", isPresented: $isShowingShareError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -121,6 +137,10 @@ struct CapsuleDetailView: View {
         }
         .onDisappear {
             audioPlayback.stopPlayback()
+            if deletesOnDisappear {
+                deletesOnDisappear = false
+                try? CapsuleDeletion.delete(capsule, from: modelContext)
+            }
         }
         .onAppear {
             switch launchAction {

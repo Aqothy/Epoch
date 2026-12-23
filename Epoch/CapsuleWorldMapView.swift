@@ -13,7 +13,7 @@ struct CapsuleWorldMapView: View {
     }
 
     @State private var cameraPosition: MapCameraPosition = .automatic
-    @State private var selectedLocationGroup: BuriedCapsuleGroup?
+    @State private var selectedGroupID: BuriedCapsuleGroup.ID?
     @State private var selectedCapsuleTarget: CapsuleSheetTarget?
     @State private var lockedCapsulePendingConfirmation: TimeCapsule?
 
@@ -42,6 +42,8 @@ struct CapsuleWorldMapView: View {
     var body: some View {
         // Grouping walks every capsule, so do it once per update.
         let groups = buriedCapsuleGroups
+        // Looked up fresh so a deleted capsule can never linger in the panel.
+        let selectedGroup = groups.first { $0.id == selectedGroupID }
 
         NavigationStack {
             ZStack {
@@ -49,13 +51,12 @@ struct CapsuleWorldMapView: View {
                     ForEach(groups) { group in
                         Annotation(group.pinTitle, coordinate: group.coordinate, anchor: .bottom) {
                             Button {
-                                selectedLocationGroup =
-                                    selectedLocationGroup?.id == group.id ? nil : group
+                                selectedGroupID = selectedGroupID == group.id ? nil : group.id
                             } label: {
                                 CapsuleMapPin(
                                     title: group.pinTitle,
                                     count: group.capsules.count,
-                                    isSelected: selectedLocationGroup?.id == group.id
+                                    isSelected: selectedGroupID == group.id
                                 )
                             }
                             .buttonStyle(.plain)
@@ -82,14 +83,14 @@ struct CapsuleWorldMapView: View {
                 .padding(.top, 8)
             }
             .safeAreaInset(edge: .bottom) {
-                if let selectedLocationGroup {
+                if let selectedGroup {
                     CapsuleMapSelectionPanel(
-                        group: selectedLocationGroup,
+                        group: selectedGroup,
                         onSelectCapsule: { capsule in
                             handleCapsuleSelection(capsule)
                         },
                         onClose: {
-                            self.selectedLocationGroup = nil
+                            selectedGroupID = nil
                         }
                     )
                     .padding(.horizontal, 16)
