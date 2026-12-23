@@ -952,7 +952,7 @@ struct ComposerSealStep: View {
                 ComposerSealSummaryCard(draft: draft)
 
                 Text(
-                    "Once sealed, this capsule stays shut until its day comes. No peeking — that's the point."
+                    "Once sealed, this capsule waits for its day. You can open it early, but the wait is half the magic."
                 )
                 .font(.epochWhisper)
                 .foregroundStyle(EpochPalette.cocoa)
@@ -1111,6 +1111,7 @@ struct ComposerFooter: View {
 struct SealCeremonyView: View {
     let draft: CreateCapsuleDraft
     let startDate: Date
+    let onFinish: () -> Void
 
     @State private var isFlying = false
     @State private var isGone = false
@@ -1151,6 +1152,17 @@ struct SealCeremonyView: View {
             .opacity(showsFarewell ? 1 : 0)
             .offset(y: showsFarewell ? 0 : 14)
         }
+        .overlay {
+            Button(action: onFinish) {
+                Text("Tap to skip")
+                    .font(.epochFootnote)
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .padding(28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
         .task {
             try? await Task.sleep(for: .milliseconds(350))
             isFlying = true
@@ -1160,6 +1172,10 @@ struct SealCeremonyView: View {
             withAnimation(.easeOut(duration: 0.8)) {
                 showsFarewell = true
             }
+
+            try? await Task.sleep(for: .milliseconds(1700))
+            guard !Task.isCancelled else { return }
+            onFinish()
         }
     }
 }

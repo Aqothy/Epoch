@@ -84,6 +84,7 @@ struct CreateCapsuleView: View {
     @State private var previewedVideo: DraftVideoMemory?
     @State private var step: ComposerStep = .words
     @State private var sealCeremonyStart: Date?
+    @State private var sealedCapsule: TimeCapsule?
     @State private var originalAudioURLs: Set<URL>
     @State private var originalVideoURLs: Set<URL>
     @State private var mediaURLsPendingDeletion: Set<URL> = []
@@ -266,7 +267,8 @@ struct CreateCapsuleView: View {
             }
             .overlay {
                 if let sealCeremonyStart {
-                    SealCeremonyView(draft: draft, startDate: sealCeremonyStart)
+                    SealCeremonyView(
+                        draft: draft, startDate: sealCeremonyStart, onFinish: finishSealing)
                         .transition(.opacity)
                 }
             }
@@ -469,19 +471,26 @@ struct CreateCapsuleView: View {
             withAnimation(.easeIn(duration: 0.35)) {
                 sealCeremonyStart = Date()
             }
-            let capsuleID = sealedCapsule.id
-            let capsuleTitle = sealedCapsule.displayTitle
-            let unlockDate = sealedCapsule.unlockDate
-            Task {
-                try? await Task.sleep(for: .milliseconds(3400))
-                dismiss()
-                await CapsuleReminderScheduler.schedule(
-                    capsuleID: capsuleID, title: capsuleTitle, unlockDate: unlockDate)
-            }
+            self.sealedCapsule = sealedCapsule
         } catch {
             modelContext.rollback()
             isSealingCapsule = false
             presentedAlert = .saveFailed
+        }
+    }
+
+    /// Runs when the ceremony ends or is skipped. The reminder waits until now
+    /// so its permission prompt doesn't cover the ceremony.
+    private func finishSealing() {
+        guard let sealedCapsule else { return }
+        self.sealedCapsule = nil
+        let capsuleID = sealedCapsule.id
+        let title = sealedCapsule.displayTitle
+        let unlockDate = sealedCapsule.unlockDate
+        dismiss()
+        Task {
+            await CapsuleReminderScheduler.schedule(
+                capsuleID: capsuleID, title: title, unlockDate: unlockDate)
         }
     }
 
@@ -762,7 +771,8 @@ struct CreateCapsuleView: View {
                 byAdding: .year, value: 1, to: .now)!
             return draft
         }(),
-        startDate: Date().addingTimeInterval(-1.1)
+        startDate: Date().addingTimeInterval(-1.1),
+        onFinish: {}
     )
     .preferredColorScheme(.light)
 }
