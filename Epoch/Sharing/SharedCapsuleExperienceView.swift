@@ -50,6 +50,18 @@ struct SharedCapsuleExperienceView: View {
         }
         .navigationTitle(capsule.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("More", systemImage: "ellipsis.circle") {
+                    Link(destination: EpochLinks.reportCapsule) {
+                        Label("Report this capsule", systemImage: "flag")
+                    }
+                    Link(destination: EpochLinks.privacyPolicy) {
+                        Label("Privacy Policy", systemImage: "hand.raised")
+                    }
+                }
+            }
+        }
         .fullScreenCover(isPresented: $isPresentingARExperience) {
             CapsuleARExperienceView(
                 capsule: capsule,

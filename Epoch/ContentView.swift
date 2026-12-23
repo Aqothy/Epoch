@@ -183,6 +183,17 @@ private struct CapsuleLibraryView: View {
                 .scrollIndicators(.hidden)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu("About Epoch", systemImage: "info.circle") {
+                        Link(destination: EpochLinks.privacyPolicy) {
+                            Label("Privacy Policy", systemImage: "hand.raised")
+                        }
+                        Link(destination: EpochLinks.support) {
+                            Label("Help & Support", systemImage: "questionmark.circle")
+                        }
+                    }
+                }
+
                 ToolbarItem(placement: .primaryAction) {
                     Button("Create a capsule", systemImage: "plus", action: onCreateCapsule)
                 }
