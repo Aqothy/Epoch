@@ -29,6 +29,7 @@ struct CapsuleDetailView: View {
     @State private var presentsShareSheetAfterPublishing = false
     @State private var isShowingShareError = false
     @State private var shareErrorMessage = ""
+    @State private var isConfirmingShare = false
 
     init(capsule: TimeCapsule, launchAction: CapsuleDetailLaunchAction = .none) {
         self.capsule = capsule
@@ -70,7 +71,23 @@ struct CapsuleDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Share capsule", systemImage: "square.and.arrow.up", action: shareCapsule)
                     .foregroundStyle(EpochPalette.rose)
-                    .disabled(isPublishingShare)
+                    .disabled(isPublishingShare || !isRevealed)
+                    .confirmationDialog(
+                        "Create a share link?",
+                        isPresented: $isConfirmingShare,
+                        titleVisibility: .visible
+                    ) {
+                        Button(capsule.hasBurialLocation ? "Share without location" : "Create link") {
+                            publishShare(includesLocation: false)
+                        }
+                        if capsule.hasBurialLocation {
+                            Button("Share with location") {
+                                publishShare(includesLocation: true)
+                            }
+                        }
+                    } message: {
+                        Text("A copy of everything in this capsule is uploaded to iCloud. Anyone with the link can open it until you stop sharing.")
+                    }
             }
         }
         .fullScreenCover(isPresented: $isPublishingShare) {
@@ -135,14 +152,19 @@ struct CapsuleDetailView: View {
     private func shareCapsule() {
         if capsule.sharedRecordName != nil {
             isPresentingShareSheet = true
-            return
+        } else {
+            isConfirmingShare = true
         }
+    }
 
+    private func publishShare(includesLocation: Bool) {
         shareUploadProgress = 0
         isPublishingShare = true
         publishTask = Task {
             do {
-                let recordName = try await CapsuleShareService.publish(capsule) { progress in
+                let recordName = try await CapsuleShareService.publish(
+                    capsule, includesLocation: includesLocation
+                ) { progress in
                     shareUploadProgress = progress
                 }
                 capsule.sharedRecordName = recordName
@@ -187,7 +209,7 @@ struct CapsuleDetailView: View {
     }
 
     private func presentShareError(_ error: any Error) {
-        shareErrorMessage = error.localizedDescription
+        shareErrorMessage = CapsuleShareService.userMessage(for: error)
         isShowingShareError = true
     }
 

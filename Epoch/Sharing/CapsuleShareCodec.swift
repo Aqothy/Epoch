@@ -30,7 +30,8 @@ enum CapsuleShareCodec {
     /// handed to the background processor.
     static func makeRecord(
         for capsule: TimeCapsule,
-        recordName: String
+        recordName: String,
+        includesLocation: Bool
     ) async throws -> (record: CKRecord, stagingDirectory: URL) {
         let input = CapsuleShareMediaProcessor.EncodingInput(
             title: capsule.title,
@@ -38,9 +39,9 @@ enum CapsuleShareCodec {
             textNotes: capsule.textNotes,
             eventTitle: capsule.eventTitle,
             eventSummary: capsule.eventSummary,
-            linkedLocationName: capsule.linkedLocationName,
-            latitude: capsule.latitude,
-            longitude: capsule.longitude,
+            linkedLocationName: includesLocation ? capsule.linkedLocationName : nil,
+            latitude: includesLocation ? capsule.latitude : nil,
+            longitude: includesLocation ? capsule.longitude : nil,
             creationDate: capsule.creationDate,
             unlockDate: capsule.unlockDate,
             polaroidData: capsule.polaroidData,

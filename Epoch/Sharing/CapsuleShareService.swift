@@ -63,6 +63,22 @@ enum CapsuleShareService {
         return (error as? CKError)?.code == .operationCancelled
     }
 
+    /// CloudKit's own descriptions are written for developers, so the failures
+    /// people can act on get plain-language messages.
+    static func userMessage(for error: any Error) -> String {
+        guard let cloudError = error as? CKError else { return error.localizedDescription }
+        switch cloudError.code {
+        case .networkUnavailable, .networkFailure:
+            return String(localized: "Check your internet connection and try again.")
+        case .notAuthenticated:
+            return userMessage(for: CapsuleShareError.notSignedIntoICloud)
+        case .quotaExceeded, .limitExceeded:
+            return String(localized: "This capsule is too large to share.")
+        default:
+            return String(localized: "iCloud is having trouble right now. Please try again later.")
+        }
+    }
+
     /// Fraction of overall progress spent preparing media before upload begins.
     private static let mediaPreparationShare = 0.2
 
@@ -71,6 +87,7 @@ enum CapsuleShareService {
     /// CloudKit upload.
     static func publish(
         _ capsule: TimeCapsule,
+        includesLocation: Bool,
         onProgress: @escaping @MainActor (Double) -> Void
     ) async throws -> String {
         let status = try await CKContainer(identifier: containerIdentifier).accountStatus()
@@ -81,7 +98,8 @@ enum CapsuleShareService {
         let recordName = capsule.sharedRecordName ?? UUID().uuidString
         let (record, staging) = try await CapsuleShareCodec.makeRecord(
             for: capsule,
-            recordName: recordName
+            recordName: recordName,
+            includesLocation: includesLocation
         )
         defer { try? FileManager.default.removeItem(at: staging) }
 

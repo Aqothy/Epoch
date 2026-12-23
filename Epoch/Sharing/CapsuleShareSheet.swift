@@ -12,68 +12,71 @@ struct CapsuleShareSheet: View {
     @State private var isConfirmingStopSharing = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "paperplane.circle.fill")
-                .font(.largeTitle)
-                .imageScale(.large)
-                .foregroundStyle(EpochPalette.rose)
+        ScrollView {
+            VStack(spacing: 20) {
+                Image(systemName: "paperplane.circle.fill")
+                    .font(.largeTitle)
+                    .imageScale(.large)
+                    .foregroundStyle(EpochPalette.rose)
 
-            Text("This capsule has a share link")
-                .font(.epochSectionTitle)
-                .foregroundStyle(EpochPalette.ink)
+                Text("This capsule has a share link")
+                    .font(.epochSectionTitle)
+                    .foregroundStyle(EpochPalette.ink)
 
-            Text("Anyone with the link can experience the capsule — no app needed. It stays sealed for them until \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted)).")
+                Text(
+                    "Anyone with the link can experience the capsule — no app needed. It stays sealed for them until \(capsule.unlockDate.formatted(date: .abbreviated, time: .omitted))."
+                )
                 .font(.epochFootnote)
                 .foregroundStyle(EpochPalette.cocoa)
                 .multilineTextAlignment(.center)
 
-            Text(shareURL.absoluteString)
-                .font(.epochCaption)
-                .foregroundStyle(EpochPalette.cocoa)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .padding(10)
-                .frame(maxWidth: .infinity)
-                .background(EpochPalette.cream, in: .rect(cornerRadius: EpochMetrics.control))
-                .textSelection(.enabled)
-
-            ShareLink(item: shareURL) {
-                Label("Send link", systemImage: "square.and.arrow.up")
-                    .font(.epochHeadline)
+                Text(shareURL.absoluteString)
+                    .font(.epochCaption)
+                    .foregroundStyle(EpochPalette.cocoa)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(10)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(EpochPalette.rose)
+                    .background(EpochPalette.cream, in: .rect(cornerRadius: EpochMetrics.control))
+                    .textSelection(.enabled)
 
-            Button(role: .destructive) {
-                isConfirmingStopSharing = true
-            } label: {
-                if isRevoking {
-                    ProgressView()
+                ShareLink(item: shareURL) {
+                    Label("Send link", systemImage: "square.and.arrow.up")
+                        .font(.epochHeadline)
                         .frame(maxWidth: .infinity)
-                } else {
-                    Text("Stop sharing")
-                        .font(.epochSubheadline)
-                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(EpochPalette.rose)
+
+                Button(role: .destructive) {
+                    isConfirmingStopSharing = true
+                } label: {
+                    if isRevoking {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Text("Stop sharing")
+                            .font(.epochSubheadline)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .disabled(isRevoking)
+                .confirmationDialog(
+                    "Stop sharing this capsule?",
+                    isPresented: $isConfirmingStopSharing,
+                    titleVisibility: .visible
+                ) {
+                    Button("Stop sharing", role: .destructive, action: stopSharing)
+                } message: {
+                    Text("The link stops working for everyone you sent it to.")
                 }
             }
-            .disabled(isRevoking)
-            .confirmationDialog(
-                "Stop sharing this capsule?",
-                isPresented: $isConfirmingStopSharing,
-                titleVisibility: .visible
-            ) {
-                Button("Stop sharing", role: .destructive, action: stopSharing)
-            } message: {
-                Text("The link stops working for everyone you sent it to.")
-            }
-
-            Spacer(minLength: 0)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 28)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 28)
-        .presentationDetents([.medium])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(EpochPalette.surface)
     }

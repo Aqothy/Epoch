@@ -186,23 +186,33 @@ actor CapsuleShareMediaProcessor {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                // Transcoding is an optimization; use the original if it fails.
-                assets.append(CKAsset(fileURL: sourceURL))
+                // Transcoding is an optimization; fall back to the original
+                // quality, still rewritten so location metadata is removed.
+                try? FileManager.default.removeItem(at: stagedURL)
+                try await exportVideo(
+                    from: sourceURL, to: stagedURL, preset: AVAssetExportPresetPassthrough)
+                assets.append(CKAsset(fileURL: stagedURL))
             }
         }
         return assets
     }
 
-    private func exportVideo(from sourceURL: URL, to destinationURL: URL) async throws {
+    private func exportVideo(
+        from sourceURL: URL,
+        to destinationURL: URL,
+        preset: String = AVAssetExportPreset1280x720
+    ) async throws {
         let asset = AVURLAsset(url: sourceURL)
         guard
             let session = AVAssetExportSession(
                 asset: asset,
-                presetName: AVAssetExportPreset1280x720
+                presetName: preset
             )
         else {
             throw CapsuleShareError.mediaPreparationFailed
         }
+        // Camera videos embed where they were filmed; recipients must not get that.
+        session.metadataItemFilter = .forSharing()
         try await session.export(to: destinationURL, as: .mov)
     }
 

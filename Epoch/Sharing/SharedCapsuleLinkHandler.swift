@@ -83,7 +83,7 @@ private struct SharedCapsuleLinkHandler: ViewModifier {
                 presentation = .remote(capsule)
             } catch {
                 guard !Task.isCancelled else { return }
-                presentation = .failed(error.localizedDescription)
+                presentation = .failed(CapsuleShareService.userMessage(for: error))
             }
         }
     }

@@ -29,6 +29,13 @@ struct ClipRootView: View {
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
             handleInvocation(activity.webpageURL)
         }
+        .task {
+            // Launched without a link there is nothing to load, so say so
+            // rather than spinning forever.
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, case .waiting = phase else { return }
+            phase = .failed("Open a capsule link someone shared with you to see it here.")
+        }
         .onDisappear(perform: cancelFetchAndCleanUpCapsule)
     }
 
@@ -52,7 +59,7 @@ struct ClipRootView: View {
                 phase = .ready(capsule)
             } catch {
                 guard !Task.isCancelled else { return }
-                phase = .failed(error.localizedDescription)
+                phase = .failed(CapsuleShareService.userMessage(for: error))
             }
         }
     }
