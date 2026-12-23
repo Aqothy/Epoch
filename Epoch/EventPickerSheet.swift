@@ -13,7 +13,10 @@ struct EventPickerSheet: View {
     let onSelect: (CapsuleEventSelection) -> Void
 
     @State private var eventStore = EKEventStore()
-    @State private var events: [EKEvent] = []
+    /// Both nearest to today first.
+    @State private var upcomingEvents: [EKEvent] = []
+    @State private var pastEvents: [EKEvent] = []
+    @State private var searchText = ""
     @State private var statusMessage: String?
     @State private var isLoading = true
     @State private var isAccessDenied = false
@@ -30,24 +33,11 @@ struct EventPickerSheet: View {
                         Link("Open Settings", destination: settingsURL)
                     }
                 } else {
-                    // Occurrences of a repeating event share one identifier.
-                    ForEach(events, id: \.self) { event in
-                        Button {
-                            select(event)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(event.title ?? "Untitled Event")
-                                    .font(.headline)
-                                Text(
-                                    event.startDate.formatted(date: .abbreviated, time: .shortened)
-                                )
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
+                    EventSection(title: "Upcoming", events: matches(in: upcomingEvents), onSelect: select)
+                    EventSection(title: "Past", events: matches(in: pastEvents), onSelect: select)
                 }
             }
+            .searchable(text: $searchText, prompt: "Search events")
             .navigationTitle("Pick an Event")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -61,6 +51,11 @@ struct EventPickerSheet: View {
                 await loadEvents()
             }
         }
+    }
+
+    private func matches(in events: [EKEvent]) -> [EKEvent] {
+        guard !searchText.isEmpty else { return events }
+        return events.filter { ($0.title ?? "").localizedStandardContains(searchText) }
     }
 
     private func select(_ event: EKEvent) {
@@ -88,17 +83,46 @@ struct EventPickerSheet: View {
             }
 
             let now = Date()
-            let start = Calendar.current.date(byAdding: .month, value: -1, to: now) ?? now
-            let end = Calendar.current.date(byAdding: .month, value: 1, to: now) ?? now
+            let start = Calendar.current.date(byAdding: .year, value: -1, to: now) ?? now
+            let end = Calendar.current.date(byAdding: .year, value: 1, to: now) ?? now
             let predicate = eventStore.predicateForEvents(
                 withStart: start, end: end, calendars: nil)
-            events = eventStore.events(matching: predicate).sorted { $0.startDate < $1.startDate }
+            let events = eventStore.events(matching: predicate).sorted { $0.startDate < $1.startDate }
+            upcomingEvents = events.filter { $0.endDate >= now }
+            pastEvents = events.filter { $0.endDate < now }.reversed()
 
             if events.isEmpty {
-                statusMessage = "No events found in your calendar."
+                statusMessage = "No events in the past or coming year."
             }
         } catch {
             statusMessage = "Unable to load events."
+        }
+    }
+}
+
+private struct EventSection: View {
+    let title: LocalizedStringKey
+    let events: [EKEvent]
+    let onSelect: (EKEvent) -> Void
+
+    var body: some View {
+        if !events.isEmpty {
+            Section(title) {
+                // Occurrences of a repeating event share one identifier.
+                ForEach(events, id: \.self) { event in
+                    Button {
+                        onSelect(event)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(event.title ?? "Untitled Event")
+                                .font(.headline)
+                            Text(event.startDate.formatted(date: .abbreviated, time: .shortened))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
         }
     }
 }
