@@ -84,7 +84,7 @@ struct CreateCapsuleDraft {
             || !textNotes.isEmpty
             || selectedEventTitle != nil
             || selectedEventSummary != nil
-            || (isCustomLocation && hasCapturedBurialLocation)
+            || coordinate != nil
             || !recordedAudioURLs.isEmpty
             || !polaroids.isEmpty
             || !stickers.isEmpty
@@ -105,10 +105,6 @@ struct CreateCapsuleDraft {
         }
     }
 
-    var hasCapturedBurialLocation: Bool {
-        coordinate != nil
-    }
-
     var burialLocationSummary: String? {
         if let linkedLocationName,
             !linkedLocationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -120,16 +116,10 @@ struct CreateCapsuleDraft {
         return TimeCapsule.formattedCoordinates(for: coordinate)
     }
 
-    mutating func applyBurialLocation(_ location: CapsuleBurialLocation?) {
+    mutating func applyBurialLocation(_ location: CapsuleBurialLocation?, isCustom: Bool = false) {
         linkedLocationName = location?.displayName
         coordinate = location?.coordinate
-        isCustomLocation = false
-    }
-
-    mutating func applyCustomBurialLocation(_ location: CapsuleBurialLocation) {
-        linkedLocationName = location.displayName
-        coordinate = location.coordinate
-        isCustomLocation = true
+        isCustomLocation = isCustom
     }
 
     var capsule: TimeCapsule {

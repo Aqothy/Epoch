@@ -9,6 +9,7 @@ struct CapsuleLocationPickerSheet: View {
 
     @State private var cameraPosition: MapCameraPosition
     @State private var selectedCoordinate: CLLocationCoordinate2D?
+    @State private var placeName: String?
 
     init(
         initialCoordinate: CLLocationCoordinate2D? = nil,
@@ -45,7 +46,14 @@ struct CapsuleLocationPickerSheet: View {
                     }
                     EpochHaptics.tap()
                     selectedCoordinate = coordinate
+                    placeName = nil
                 }
+            }
+            .task(id: selectedCoordinate.map { [$0.latitude, $0.longitude] }) {
+                guard let selectedCoordinate else { return }
+                let name = await CapsulePlaceName.lookUp(selectedCoordinate)
+                guard !Task.isCancelled else { return }
+                placeName = name
             }
             .navigationTitle("Choose a Spot")
             .navigationBarTitleDisplayMode(.inline)
@@ -59,6 +67,7 @@ struct CapsuleLocationPickerSheet: View {
             .safeAreaInset(edge: .bottom) {
                 LocationPickerConfirmationPanel(
                     selectedCoordinate: selectedCoordinate,
+                    placeName: placeName,
                     onConfirm: confirmSelection
                 )
             }
@@ -68,19 +77,20 @@ struct CapsuleLocationPickerSheet: View {
     private func confirmSelection() {
         guard let selectedCoordinate else { return }
         EpochHaptics.tap()
-        onSelect(CapsuleBurialLocation(coordinate: selectedCoordinate))
+        onSelect(CapsuleBurialLocation(coordinate: selectedCoordinate, displayName: placeName))
         dismiss()
     }
 }
 
 private struct LocationPickerConfirmationPanel: View {
     let selectedCoordinate: CLLocationCoordinate2D?
+    let placeName: String?
     let onConfirm: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
             Text(
-                selectedCoordinate.map(TimeCapsule.formattedCoordinates(for:))
+                placeName ?? selectedCoordinate.map(TimeCapsule.formattedCoordinates(for:))
                     ?? "Tap anywhere on the map to drop a pin."
             )
             .font(.epochFootnote)

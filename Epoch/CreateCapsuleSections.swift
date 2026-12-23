@@ -674,7 +674,8 @@ struct ComposerMomentStep: View {
     let locationErrorMessage: String?
     let onPickEvent: () -> Void
     let onChooseLocation: () -> Void
-    let onRefreshLocation: () -> Void
+    let onUseCurrentLocation: () -> Void
+    let onRemoveLocation: () -> Void
 
     private static let presets: [(label: String, months: Int)] = [
         ("6 months", 6), ("1 year", 12), ("5 years", 60), ("10 years", 120),
@@ -762,7 +763,8 @@ struct ComposerMomentStep: View {
                         locationSummary: locationSummary,
                         locationErrorMessage: locationErrorMessage,
                         onChooseLocation: onChooseLocation,
-                        onRefreshLocation: onRefreshLocation
+                        onUseCurrentLocation: onUseCurrentLocation,
+                        onRemoveLocation: onRemoveLocation
                     )
                 }
             }
@@ -865,24 +867,20 @@ private struct ComposerLocationRow: View {
     let locationSummary: String?
     let locationErrorMessage: String?
     let onChooseLocation: () -> Void
-    let onRefreshLocation: () -> Void
+    let onUseCurrentLocation: () -> Void
+    let onRemoveLocation: () -> Void
 
     private var title: String {
-        if let locationSummary { return locationSummary }
-        if let locationErrorMessage { return locationErrorMessage }
-        return isRequestingLocation ? "Finding this spot…" : "Location needed"
+        if isRequestingLocation { return "Finding this spot…" }
+        return locationSummary ?? "Add a place"
     }
 
     private var subtitle: String {
-        if locationSummary != nil {
-            return isCustomLocation
-                ? "Chosen on the map — tap to move it."
-                : "Where you're standing — tap to pick a spot on the map."
-        }
-        if locationErrorMessage != nil {
-            return "Allow location access, or tap to pick a spot on the map."
-        }
-        return "The capsule is tied to the spot where you're standing."
+        if let locationErrorMessage { return "\(locationErrorMessage) You can still pick a spot on the map." }
+        if locationSummary == nil { return "Optional — pick a spot on the map." }
+        return isCustomLocation
+            ? "Chosen on the map — tap to move it."
+            : "Where you're standing — tap to pick another spot."
     }
 
     var body: some View {
@@ -914,11 +912,21 @@ private struct ComposerLocationRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Choose a spot on the map")
+            .accessibilityHint("Opens the map to choose a spot")
 
-            Button("Use current location", systemImage: "arrow.clockwise") {
-                EpochHaptics.tap()
-                onRefreshLocation()
+            Group {
+                if locationSummary == nil {
+                    Button("Use current location", systemImage: "location") {
+                        EpochHaptics.tap()
+                        onUseCurrentLocation()
+                    }
+                    .disabled(isRequestingLocation)
+                } else {
+                    Button("Remove place", systemImage: "xmark") {
+                        EpochHaptics.tap()
+                        onRemoveLocation()
+                    }
+                }
             }
             .labelStyle(.iconOnly)
             .font(.footnote.weight(.semibold))
@@ -1170,11 +1178,12 @@ struct SealCeremonyView: View {
                 selectedEventSummary: nil,
                 isRequestingLocation: false,
                 isCustomLocation: false,
-                locationSummary: "41.0262°, -73.6210°",
+                locationSummary: "Port Chester, New York",
                 locationErrorMessage: nil,
                 onPickEvent: {},
                 onChooseLocation: {},
-                onRefreshLocation: {}
+                onUseCurrentLocation: {},
+                onRemoveLocation: {}
             )
         }
     }

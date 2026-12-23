@@ -5,7 +5,8 @@ import Observation
 struct CapsuleBurialLocation: Equatable {
     let latitude: Double
     let longitude: Double
-    let displayName: String
+    /// Nil until the place name is looked up.
+    let displayName: String?
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -14,7 +15,7 @@ struct CapsuleBurialLocation: Equatable {
     init(coordinate: CLLocationCoordinate2D, displayName: String? = nil) {
         latitude = coordinate.latitude
         longitude = coordinate.longitude
-        self.displayName = displayName ?? TimeCapsule.formattedCoordinates(for: coordinate)
+        self.displayName = displayName
     }
 }
 
@@ -34,7 +35,7 @@ final class CapsuleLocationManager: NSObject {
 
     func requestCurrentLocation() {
         errorMessage = nil
-
+        capturedLocation = nil
         isRequestingLocation = true
 
         switch manager.authorizationStatus {
@@ -51,13 +52,16 @@ final class CapsuleLocationManager: NSObject {
         }
     }
 
-    func clearCapturedLocation() {
+    /// Drops the current request, so a late result can't replace a spot chosen since.
+    func cancelRequest() {
         capturedLocation = nil
         errorMessage = nil
         isRequestingLocation = false
     }
 
     private func handleAuthorizationChange(_ authorizationStatus: CLAuthorizationStatus) {
+        // Core Location also reports the status on launch, before anyone asked.
+        guard isRequestingLocation else { return }
         switch authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse:
             manager.requestLocation()
@@ -73,12 +77,14 @@ final class CapsuleLocationManager: NSObject {
     }
 
     private func handleLocationUpdate(_ coordinate: CLLocationCoordinate2D) {
+        guard isRequestingLocation else { return }
         capturedLocation = CapsuleBurialLocation(coordinate: coordinate)
         errorMessage = nil
         isRequestingLocation = false
     }
 
     private func handleLocationFailure() {
+        guard isRequestingLocation else { return }
         errorMessage = "Unable to capture your current location."
         isRequestingLocation = false
     }

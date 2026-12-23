@@ -144,7 +144,7 @@ private struct BuriedCapsulesEmptyState: View {
                     .foregroundStyle(EpochPalette.ink)
                     .multilineTextAlignment(.center)
 
-                Text("Seal a capsule and it will drop its pin right here.")
+                Text("Add a place when you seal a capsule and its pin appears here.")
                     .font(.epochBody)
                     .foregroundStyle(EpochPalette.cocoa)
                     .multilineTextAlignment(.center)

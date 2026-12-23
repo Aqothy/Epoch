@@ -76,8 +76,6 @@ struct CreateCapsuleView: View {
     @State private var isProcessingPolaroids = false
     @State private var isProcessingSticker = false
     @State private var isProcessingVideos = false
-    @State private var hasRequestedInitialLocation = false
-    @State private var shouldApplyNextCurrentLocation = false
     @State private var isSealingCapsule = false
     @State private var isSavingDraft = false
     @State private var hasPersistedProgress = false
@@ -125,9 +123,7 @@ struct CreateCapsuleView: View {
             && !isProcessingMedia
             && !isRecording
             && !isSavingDraft
-            && (!locationManager.isRequestingLocation
-                || (draft.isCustomLocation && !shouldApplyNextCurrentLocation))
-            && draft.hasCapturedBurialLocation
+            && !locationManager.isRequestingLocation
     }
 
     private var canSaveDraft: Bool {
@@ -210,7 +206,11 @@ struct CreateCapsuleView: View {
                                 locationErrorMessage: locationManager.errorMessage,
                                 onPickEvent: { presentedSheet = .eventPicker },
                                 onChooseLocation: { presentedSheet = .locationPicker },
-                                onRefreshLocation: refreshBurialLocation
+                                onUseCurrentLocation: locationManager.requestCurrentLocation,
+                                onRemoveLocation: {
+                                    locationManager.cancelRequest()
+                                    draft.applyBurialLocation(nil)
+                                }
                             )
                         case .seal:
                             ComposerSealStep(
@@ -308,8 +308,8 @@ struct CreateCapsuleView: View {
                     EventPickerSheet(onSelect: applyEventSelection)
                 case .locationPicker:
                     CapsuleLocationPickerSheet(initialCoordinate: draft.coordinate) { location in
-                        shouldApplyNextCurrentLocation = false
-                        draft.applyCustomBurialLocation(location)
+                        locationManager.cancelRequest()
+                        draft.applyBurialLocation(location, isCustom: true)
                     }
                 }
             }
@@ -381,24 +381,15 @@ struct CreateCapsuleView: View {
             }
             .onChange(of: locationManager.capturedLocation) { _, capturedLocation in
                 guard let capturedLocation else { return }
-                guard !draft.isCustomLocation || shouldApplyNextCurrentLocation else { return }
-                shouldApplyNextCurrentLocation = false
                 draft.applyBurialLocation(capturedLocation)
             }
-            .onChange(of: locationManager.errorMessage) { _, errorMessage in
-                if errorMessage != nil {
-                    shouldApplyNextCurrentLocation = false
+            .task(id: [draft.latitude, draft.longitude]) {
+                guard draft.linkedLocationName == nil, let coordinate = draft.coordinate else {
+                    return
                 }
-            }
-            .onChange(of: locationManager.isRequestingLocation) { _, isRequestingLocation in
-                guard !isRequestingLocation, shouldApplyNextCurrentLocation else { return }
-
-                if let capturedLocation = locationManager.capturedLocation,
-                    locationManager.errorMessage == nil
-                {
-                    shouldApplyNextCurrentLocation = false
-                    draft.applyBurialLocation(capturedLocation)
-                }
+                let name = await CapsulePlaceName.lookUp(coordinate)
+                guard !Task.isCancelled else { return }
+                draft.linkedLocationName = name
             }
             .onDisappear {
                 audioPlayback.stopPlayback()
@@ -433,28 +424,14 @@ struct CreateCapsuleView: View {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
             step = newStep
         }
-
-        // Ask for location only once the user reaches the step that needs it.
-        if newStep == .moment, !hasRequestedInitialLocation {
-            hasRequestedInitialLocation = true
-            if !draft.hasCapturedBurialLocation {
-                refreshBurialLocation()
-            }
-        }
     }
 
     private var sealHint: String {
         if draft.trimmedTitle.isEmpty {
             return "Give the capsule a title first."
         }
-        if locationManager.isRequestingLocation,
-            !draft.isCustomLocation || shouldApplyNextCurrentLocation
-        {
+        if locationManager.isRequestingLocation {
             return "Saving this spot…"
-        }
-        if !draft.hasCapturedBurialLocation {
-            return locationManager.errorMessage
-                ?? "Location access is required to place this capsule here."
         }
         if isRecording {
             return "Stop recording before sealing."
@@ -543,11 +520,6 @@ struct CreateCapsuleView: View {
                 await startRecording()
             }
         }
-    }
-
-    private func refreshBurialLocation() {
-        shouldApplyNextCurrentLocation = true
-        locationManager.requestCurrentLocation()
     }
 
     private func removePolaroid(id: UUID) {
